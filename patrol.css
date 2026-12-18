@@ -1,0 +1,191 @@
+/* 首頁、巡檢與月臺共用深藍站牌、黃線和湖綠色。 */
+#title-page{--margin:clamp(22px,6.2vw,134px);font-family:"Microsoft JhengHei","PingFang TC",sans-serif;background:#0c2c39}
+#title-page::before{background-position:57% 43%}
+#title-page::after{background:linear-gradient(90deg,#071e2ae3,#092633a8 24%,transparent 53%),linear-gradient(0deg,#031c2899,transparent 21%,transparent 82%,#031c2880)}
+.title-brand{letter-spacing:.14em;text-shadow:0 2px 4px #082030}
+.title-brand svg{color:#ffcb73}
+.title-center h1{font:900 clamp(46px,min(7.2vw,12vh),143px)/1.28 "Microsoft JhengHei","PingFang TC",sans-serif;margin:.09em 0 0 -.045em;letter-spacing:.02em;color:#fff9eb;text-shadow:0 .055em #0b3442,0 5px 28px #0019238a}
+.title-kicker{font-size:clamp(16px,min(1.65vw,3vh),32px);letter-spacing:.17em;gap:.8em;color:#ffd38b}
+.title-kicker span{font-size:.56em;letter-spacing:.19em;gap:1em}
+.title-kicker span:before{width:2.8em}
+.title-menu{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:clamp(20px,5vh,66px);gap:12px;width:clamp(312px,31vw,510px);max-width:100%}
+#title-page .title-menu button{justify-content:center;gap:8px;font-size:clamp(16px,1.25vw,22px);letter-spacing:.05em;border-radius:12px;padding:12px 4px;background:#0c3043a6;border:1px solid #fff6;font-weight:bold}
+#title-page .title-menu :is(#play-shift,#show-plans){grid-column:1/-1;justify-content:flex-start;color:#103548;background:#ffcf7e;padding:.63em .84em;gap:.8em;margin:0;font-size:clamp(20px,1.82vw,32px);line-height:1.34;letter-spacing:.1em;box-shadow:0 5px 0 #03182752;position:relative;border:1px solid #fff5ba91}
+#title-page .title-menu #show-plans{background:#fdf9ed;color:#075d59}
+#title-page .title-menu :is(#play-shift,#show-plans):hover{background:#ffe4af}
+#title-page .title-menu #show-plans:hover{background:#d8f8ec}
+#title-page .title-menu :is(#play-shift,#show-plans) svg{width:1.48em;height:1.48em}
+#title-page .title-menu small{display:block;letter-spacing:.025em;margin-top:.2em;font-size:max(13px,.61em);font-weight:600}
+#title-page .title-menu :is(#play-shift,#show-plans)::after{content:"";width:.4em;height:.4em;border:solid currentColor;border-width:3px 3px 0 0;transform:rotate(45deg);margin-left:auto;margin-right:.24em}
+#title-page #guide-dismiss{border-radius:10px}
+#title-page .guide-content{padding:22px;border-radius:16px;background:#103548;border-top:5px solid #ffca70;max-height:92dvh;overflow-y:auto}
+@media(max-aspect-ratio: 6/5){
+ #title-page::before{bottom:28%;background-position:76% center}
+ #title-page::after{background:linear-gradient(0deg,#0b2a37 28%,#0b2a37ce 40%,transparent 64%,transparent 85%,#0617279e)}
+ .title-wrap{padding:24px var(--margin) 16px}
+ .title-center{margin:auto auto 0;padding:18px 0 24px;width:min(520px,100%)}
+ .title-center h1{font-size:min(13.8vw,7vh)}
+ .title-kicker{font-size:min(4.1vw,2.2vh)}
+ .title-menu{width:100%;gap:10px;margin-top:2.8vh}
+ #title-page .title-menu :is(#play-shift,#show-plans){font-size:clamp(18px,2.6vh,26px)}
+ .title-foot{justify-content:center;font-size:12px}
+ .title-foot span:last-child{display:none}
+}
+@media(max-width:550px) and (orientation:portrait){
+ #title-page::before{bottom:35%;background-position:74% center}
+ #title-page::after{background:linear-gradient(0deg,#0b2a37 35%,#0b2a37c7 44%,transparent 64%,transparent 83%,#061727bf)}
+ .title-brand{font-size:9px;letter-spacing:.04em}
+ .title-brand svg{width:23px}
+ #title-page .title-options button{font-size:12px;padding:7px 9px}
+ .title-center{padding-bottom:16px}
+ .title-center h1{font-size:min(14.9vw,7vh)}
+ #title-page .title-menu button{padding:10px 3px}
+}
+@media(max-height:670px){
+ .title-wrap{padding-top:14px;padding-bottom:12px}
+ .title-center{padding:10px 0}
+ .title-menu{gap:8px;margin-top:14px}
+ .title-foot{display:none}
+ #title-page .title-menu :is(#play-shift,#show-plans){font-size:18px;padding:8px 13px}
+ #title-page .title-menu button{font-size:15px;padding:9px 4px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .title-center h1{font-size:min(11vh,7vw)}
+ .title-center{margin-block:auto}
+ .title-menu{width:clamp(245px,39vw,350px);gap:7px}
+ .title-kicker{font-size:14px}
+ #title-page .title-menu :is(#play-shift,#show-plans){padding:7px 12px}
+ #title-page .title-menu small,.title-brand svg{display:none}
+ #title-page .title-menu button{padding:7px 2px}
+}
+.in-patrol :is(#easy-nav,.score-pill,.timer-pill,#controls-hint,#btn-switch-mode,#btn-open-album,#btn-level-menu,#focus-readout,#btn-cycle-tod,#btn-to-easy,.cam-ico,#touch-zoom-btn),
+.guided-patrol :is(#compass-arrow,#minimap-wrap,#reticle-wrap){display:none!important}
+.in-patrol :is(.hud-pill,.compass-bar,.hud-btn){border-radius:9px;background:#103548ee;color:#fff;font-size:15px;min-height:40px}
+.in-patrol .level-tag{background:#ffcb73;color:#103548}
+.in-patrol .floor-tag{background:#0d766f;color:#fff}
+.in-patrol .progress-count{color:#fff}
+.in-patrol.touch-mode #lesson-bar{bottom:150px}
+#school.patrol .inspection-board{margin:0 auto 14px;border:2px solid #16465a;border-radius:11px;overflow:hidden;background:#f5f3e7}
+#school.patrol .inspection-board>div:first-child{font-size:16px;font-weight:700;letter-spacing:.13em;padding:4px 14px;color:#fff;background:#16465a;border-bottom:3px solid #ffcb73}
+#school.patrol .letters{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;padding:14px 9px;font-weight:700;font-size:1.18em}
+#school.patrol .letters>*{display:inline-flex;align-items:center;justify-content:center;min-height:46px}
+#school.patrol .letters button,#school.patrol .letters :is(.marked,.repaired){font-size:1em;min-width:46px;padding:3px 5px;border-radius:7px}
+#school.patrol .letters button:hover{border-color:#09746b}
+#school.patrol .letters .check,#school.patrol .letters .marked{background:#ffda92;color:#73450a}
+#school.patrol .letters .repaired{background:#d0f3e3;color:#0a6055}
+#school.patrol .repairs{flex-direction:row}
+#school.patrol .repairs .choice{font-size:1.16em;text-align:center}
+#school.patrol .choice:disabled{opacity:1}
+#school.patrol .choice:disabled:not([aria-pressed=true]){color:#64777e}
+#school.patrol .clean{font-size:.92em}
+#school.patrol .options{margin-bottom:14px}
+#school .signed{display:flex;align-items:center;gap:16px;border-bottom:1px dashed #adbfbe;padding:16px 2px;break-inside:avoid}
+#school .signed b{font-size:17px;color:#08756c}
+#school .signed p{color:#4d6771;line-height:1.7;font-size:16px;margin:4px 0 0}
+#school .signed img{width:25%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
+#school .signed>div{flex:1}
+@media(max-width:760px){
+ .in-patrol :is(.hud-pill,.compass-bar,.hud-btn){font-size:13px;min-height:35px}
+ .in-patrol #minimap-wrap{display:none}
+ .in-patrol #lesson-bar button{font-size:15px;padding:7px}
+ #school.patrol .letters{font-size:1em;padding:10px 5px;gap:3px}
+ #school.patrol .letters button{padding:3px}
+ #school .signed{gap:10px}
+}
+@media(max-width:550px){
+ .in-patrol .compass-bar{order:3;width:100%;max-width:none;justify-content:center}
+ .in-patrol .hud-top{top:6px;left:7px;right:7px;gap:4px}
+ .in-patrol #lesson-bar button{font-size:14px;padding:6px}
+ #school .signed{display:block}
+ #school .signed img{float:right;margin:4px 0 4px 6px;width:32%}
+}
+@media(max-height:510px){
+ .in-patrol.touch-mode #lesson-bar{bottom:5px;max-width:55vw;justify-content:center}
+ .in-patrol #minimap-wrap{display:none}
+ .in-patrol #lesson-bar button{font-size:14px;padding:6px;min-height:36px}
+}
+:is(#start-modal,#custom-modal,#repair-modal,#album-modal) .modal-card{background:#fffcf5;border-radius:18px;border:0;border-top:6px solid #efb657;color:#153444;font-family:"Microsoft JhengHei",sans-serif}
+#start-modal .start-header h1:before{content:"臺北車站　/　國語情境學習";letter-spacing:.08em;font:700 14px "Microsoft JhengHei",sans-serif}
+#start-modal .start-tab.active,#start-modal .seg-btn.selected{color:#086d65;background:#fff}
+#start-modal .plan-row.selected{border-color:#107a72;background:#e0f5ed;box-shadow:0 0 0 1px #107a72}
+#start-modal .plan-row.selected .plan-badge{background:#107a72;color:white}
+#start-modal .start-cta,:is(#custom-modal,#repair-modal,#album-modal) .btn-primary{background:#ffcb73;color:#153444;box-shadow:none}
+#start-modal .start-cta:hover{background:#ffdd9c}
+
+/* 報到時顯示本輪的題組，和已選取的年級使用同一個樣式。 */
+#school .patrol-sets{margin:14px 0 10px}
+#school .patrol-sets>div{display:flex;align-items:center;gap:9px}
+#school .patrol-sets>div:first-child{justify-content:space-between;margin-bottom:6px;font-size:.88em;flex-wrap:wrap}
+#school .patrol-sets>div:first-child span{font-size:15px;color:#48636a}
+#school .patrol-sets button{flex:1;display:flex;gap:9px;align-items:center;justify-content:center;padding:7px 4px}
+#school .patrol-sets button span{background:#e6eded;color:#375760;border-radius:6px;font:bold 15px/26px Arial;width:26px}
+#school .patrol-sets button[aria-pressed=true] span{background:#08786e;color:white}
+#school .patrol-review{font-size:16px;color:#1f5056;margin-top:5px}
+#school .patrol-review summary{padding:6px 0;cursor:pointer;font-weight:bold;color:#086960}
+#school .patrol-review>div{border-left:3px solid #8ccabf;background:#ecf6f3;padding:10px 14px;margin:6px 0;break-inside:avoid}
+#school .patrol-review p{font-size:1em;color:#163440}
+#school .patrol-review p:last-child{color:#415f68}
+#school.big .patrol-review{font-size:21px}
+#school.patrol .format{white-space:nowrap}
+@media(max-height:790px) and (min-width:721px){
+ #school:has(.patrol-sets) section{padding:12px 24px}
+ #school:has(.patrol-sets) h3{margin:6px 0}
+ #school:has(.patrol-sets) .grade{padding:8px 14px}
+ #school:has(.patrol-sets) .grade b{margin:0}
+ #school:has(.patrol-sets) .patrol-sets{margin:7px 0}
+}
+@media(max-width:640px){
+ #school .patrol-sets>div{gap:5px}
+ #school .patrol-sets button{font-size:15px;gap:5px;padding-inline:1px}
+ #school .patrol-sets button span{font-size:13px;line-height:21px;width:20px}
+ #school .patrol-sets>div:first-child span{font-size:13px}
+ #school.patrol .format{font-size:13px;margin-left:8px;letter-spacing:0}
+}
+@media(max-width:370px){
+ #school .patrol-sets button{flex-direction:column;gap:1px}
+}
+
+.in-patrol #reticle-wrap{display:none!important}
+.in-patrol #touch-shutter-btn{background:#ffd080;color:#103548;font-size:17px;box-shadow:0 4px 15px #10263855}
+.in-patrol #touch-shutter-btn.ready{border-color:#fff6d7}
+.in-patrol .lock-card{background:#fffcf5;color:#103548;border-top:5px solid #efb657}
+.in-patrol .lock-card .btn-primary{background:#ffcb73;color:#103548;box-shadow:none}
+#school.patrol .letters button{touch-action:manipulation}
+@media(max-height:510px) and (orientation:landscape){
+ #school.patrol header{padding:7px 13px;gap:8px;border-bottom-width:3px}
+ #school.patrol .platform{display:none}
+ #school.patrol header small{font-size:12px}
+ #school.patrol h2{margin:0;font-size:19px}
+ #school.patrol section{padding:8px 14px}
+ #school.patrol .inspection-board{margin-bottom:8px}
+ #school.patrol .inspection-board>div:first-child{font-size:14px;padding:1px 11px}
+ #school.patrol .letters{padding:4px;font-size:1em}
+ #school.patrol .prompt{font-size:.92em;margin:3px 0}
+ #school.patrol footer{padding:6px 12px;position:sticky;bottom:0}
+ #school.patrol button:not(.tile){padding:6px 10px;font-size:16px;min-height:39px}
+ #school.patrol .feedback{margin-block:6px;padding:7px;scroll-margin-bottom:65px}
+ #school.patrol .exchange #portrait{width:65px}
+ #school.patrol .tools{gap:5px;margin-left:auto}
+}
+@media(max-width:365px){
+ .title-brand{max-width:165px;font-size:8px}
+ .in-patrol #lesson-bar:not([hidden]){gap:4px}
+ .in-patrol #lesson-bar button{font-size:13px;padding:5px}
+}
+@media print{
+ #school.patrol-report .signed{padding:6px 2px}
+ #school.patrol-report .signed p{font-size:13px}
+ #school.patrol-report .zy-reading{display:none}
+}
+
+#school.patrol .exchange{margin:10px 0 14px;gap:14px}
+#school.patrol .exchange #portrait{width:94px}
+#school.patrol .bubble{padding:8px 14px}
+#school.patrol .speaker{font-size:15px;color:#106660;font-weight:bold}
+#school.patrol .feedback{scroll-margin-top:10px}
+@media(max-width:650px){
+ #school.patrol .exchange #portrait{width:64px}
+ #school.patrol .exchange{gap:9px}
+ #school.patrol .bubble{padding:6px 10px}
+}
+

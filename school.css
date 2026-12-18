@@ -1,0 +1,418 @@
+/* Learning panels share the platform sign colours. */
+#school,#lesson-bar{font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;color:#153444;letter-spacing:.02em}
+#school{position:fixed;inset:0;margin:auto;width:min(840px,95vw);max-width:none;max-height:94vh;max-height:94dvh;overflow:auto;padding:0;border:0;border-radius:18px;background:#fffcf5;box-shadow:0 22px 90px #00192670;font-size:clamp(20px,1.8vw,24px);line-height:1.65;overscroll-behavior:contain;touch-action:pan-y}
+#school.big{font-size:clamp(24px,2.1vw,30px)}
+#school::backdrop{background:#041727af;backdrop-filter:blur(5px)}
+#school header,#school footer,#lesson-bar:not([hidden]),#school .tools,#school .options,#school .grades,#school .choices,#school .bank,#school .sentence{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#school header{padding:19px 28px;gap:16px;background:#103548;color:white;border-bottom:5px solid #efb657}
+#school .platform{display:grid;place-items:center;width:54px;height:56px;font:bold 29px Arial;background:#ffd38b;color:#0d3042;border-radius:7px}
+#school h2{margin:3px 0 0;font-size:1.18em;line-height:1.4;outline:none;letter-spacing:.055em}
+#school small{font-size:14px;display:block;line-height:1.65;letter-spacing:.09em;color:#bae1dd;font-weight:bold}
+#school .format{display:inline-block;color:#ffd38b;margin-left:16px}
+#school section{padding:20px 28px}
+#school h3{font-size:.88em;margin:15px 0 9px}
+#school h3:first-child{margin-top:0}
+#school .prompt{font-size:1em}
+#school .fine,#school #voice-note{font-size:16px;color:#425c65;line-height:1.6;margin-top:12px}
+#school #voice-note:empty{display:none}
+#school #voice-note{color:#903a15}
+#school footer{padding:14px 28px;border-top:1px dashed #b8c4bf;background:#f4f1e8}
+:is(#school,#lesson-bar) button{font:700 17px/1.45 "Microsoft JhengHei","Noto Sans TC",sans-serif;color:#153444;padding:9px 16px;border:1.5px solid #b4c7c8;border-radius:10px;background:white;cursor:pointer;min-height:46px;transition:background .13s,box-shadow .13s;letter-spacing:.02em}
+:is(#school,#lesson-bar) button:hover:enabled{background:#e5f5f0;border-color:#278678}
+:is(#school,#lesson-bar) button:focus-visible{outline:3px solid #e78820;outline-offset:2px}
+#school button[aria-pressed=true]{background:#e0f5ed;box-shadow:inset 0 0 0 1px #087d74;border-color:#087d74;color:#075b52}
+#school .grade{flex:1;text-align:left;position:relative;padding:14px 17px}
+#school .grade[aria-pressed=true]::after{content:"✓";position:absolute;right:14px;top:14px;background:#0a796e;color:#fff;border-radius:50%;width:24px;text-align:center}
+#school .grade small{color:#4b6b75;font-size:14px;letter-spacing:.05em}
+#school .grade b{font-size:23px;display:block;margin:5px 0}
+#school .grade span{font-weight:500;font-size:16px}
+#school .options button{flex:1;white-space:nowrap}
+#school .primary,#lesson-bar .primary{background:#ffcb73;color:#142f40;border-color:#f1b451;margin-left:auto;padding-inline:24px;font-size:19px}
+#school .primary:hover:enabled,#lesson-bar .primary:hover:enabled{background:#ffdb94;border-color:#af7316}
+#school button:disabled{cursor:default;color:#627479;border-color:#d2d9d6;background:#e2e8e6}
+#school .tools,#school header>.headbtn{margin-left:auto}
+#school button.headbtn{color:white;background:#ffffff0d;border-color:#ffffff70;font-size:16px}
+#school button.headbtn:hover{background:#225369}
+#school .route{display:flex;list-style:none;margin:25px 0 18px;padding:0}
+#school .route li{position:relative;flex:1;text-align:center;font-size:16px;font-weight:bold;color:#4d6873}
+#school .route b{display:block;margin:0 auto 5px;border-radius:50%;width:32px;background:#e2e9e9;line-height:32px;position:relative;z-index:1}
+#school .route li:not(:last-child):after{content:"";position:absolute;height:4px;left:50%;width:100%;top:14px;background:#d9e2e1}
+#school .route .done b,#school .route li.done:after{background:#107a72;color:white}
+#school .route .now b{background:#ffcb73;color:#153444}
+#school .zy{display:inline-flex;align-items:center;vertical-align:middle;white-space:nowrap;letter-spacing:0;font-size:1.14em;line-height:1;margin:.15em .08em .15em 0}
+#school .zy-reading{display:inline-flex;align-items:center;width:1.72em;height:3em;margin-left:.06em;font:600 .47em/1 "Microsoft JhengHei",sans-serif;color:#165769}
+#school .zy-symbols{writing-mode:vertical-rl;text-orientation:upright;line-height:1;letter-spacing:0}
+#school .zy-tone{width:.64em;height:.72em;margin-left:.04em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#school .clue,#school .feedback{border-radius:10px;background:#e8f2f2;padding:13px 18px;border-left:5px solid #1f827a;font-weight:550}
+#school .feedback{margin-top:14px;font-size:.94em}
+#school .good{background:#def4e9;color:#105749}
+#school .retry,#school .hint{background:#fff0d4;border-color:#e79724;color:#693c08}
+#school .choices{align-items:stretch}
+#school .choice{display:flex;align-items:center;flex:1;gap:7px;text-align:left;padding:12px 8px;font-size:1em}
+#school .zy-group{display:inline-block;white-space:nowrap}
+#school .clue:has(.zy),#school .prompt:has(.zy){text-wrap:balance}
+#school .choice>span{flex:1}#school .choice b{display:grid;place-items:center;background:#e7eeee;color:#315464;border-radius:6px;font:700 16px Arial;min-width:31px;height:31px}
+#school .choice[aria-pressed=true] b{color:white;background:#087d74}
+#school .long{flex-direction:column;gap:7px}
+#school .long .choice{padding:8px 14px}
+#school .pictures .choice{flex-direction:column;align-items:start;gap:0}
+#school .pictures svg{width:min(140px,100%);margin:auto}
+#school .sentence,#school .bank{min-height:68px;margin-bottom:8px}
+#school .sentence{border:2px dashed #7ea9a5;background:#e8f4ef;padding:10px;border-radius:12px;justify-content:center;color:#406567;font-size:.95em}
+#school .word{touch-action:none;user-select:none;cursor:grab;font-size:1em}
+#school .placed{background:#fff;border-color:#29867b}
+#school .floating{position:fixed;pointer-events:none;transform:translate(-50%,-55%) rotate(-3deg);z-index:3;box-shadow:0 9px 20px #11384950}
+#school mark{background:#ffe1a1;color:inherit}
+#school article{border-top:1px dashed #a1b4b1;padding:14px 0}
+#school .answer-note{color:#126a60;font-size:.9em}
+#school .results div{display:grid;grid-template-columns:1.2fr 1.2fr 1fr .75fr;padding:6px;border-bottom:1px solid #dce3e0;font-size:.82em}
+#lesson-bar{position:fixed;z-index:43;bottom:26px;left:50%;transform:translateX(-50%);padding:10px;border:1px solid #ffffff56;border-radius:15px;background:#0e2f41ed;box-shadow:0 5px 30px #00101f40;width:max-content;max-width:96vw}
+#lesson-bar button:not(.primary){background:transparent;border-color:#ffffff73;color:white}
+#lesson-bar button:not(.primary):hover{background:#225369}
+.on-duty :is(#controls-hint,.score-pill,.timer-pill,#btn-level-menu),.school-guided :is(#touch-controls,#reticle-wrap,#compass-arrow){display:none!important}
+.on-duty:not(.school-guided).touch-mode #lesson-bar{bottom:145px}
+@media(max-width:720px){
+  #school header,#school footer,#school section{padding:14px}
+  #school header{gap:10px}
+  #school .platform{font-size:22px;width:44px;height:48px}
+  #school .options,#school .grades,#school footer,#school .choices,#lesson-bar:not([hidden]){gap:6px}
+  #school .options button{flex-basis:40%}
+  #school .grade{padding:12px 8px;text-align:center}
+  #school .grade[aria-pressed=true]::after{display:none}
+  #school .grade b{font-size:18px}
+  #school .choice>span{overflow-wrap:anywhere}
+  #school .route{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 0}
+  #school .route li:nth-child(3):after{display:none}
+  #school .grade small{font-size:12px}
+  #school .grade span{font-size:14px;display:block}
+  #school .choice{padding:8px;gap:5px}
+  #school .choices:not(.pictures){flex-direction:column}
+  #school .route li{font-size:14px;letter-spacing:0}
+  #school .results div{font-size:15px;gap:5px}
+  #school .clue{padding:12px}
+  #school button,#lesson-bar button,#school .primary,#lesson-bar .primary{font-size:16px;padding:7px 9px}
+  #school .tools{margin-left:0}
+  #school section .word{font-size:1em}
+  #school footer .primary{flex-grow:1}
+  #lesson-bar{padding:6px;bottom:12px}
+}
+@media(max-height:510px){.on-duty:not(.school-guided).touch-mode #lesson-bar{bottom:6px;max-width:55vw}}
+
+
+/* 第三階段：通話機、對話近景與遊戲車票 */
+#school .script-box{background:#e7f1ee;padding:14px 20px;border-radius:8px;border-left:5px solid #198178;display:flow-root}
+#school .script-box strong,#school .speaker{font-size:16px;letter-spacing:.08em;color:#11615c;display:block;margin:0 0 7px}
+#school .line-art{width:126px;float:right;margin:5px 0 5px 12px}
+#school .exchange{display:flex;gap:20px;align-items:center}
+#portrait{position:relative;width:160px;flex-shrink:0;aspect-ratio:1;overflow:hidden;border-radius:18px;background:radial-gradient(circle at 50% 38%,#fff4d3 0 46%,#f5d696 47% 49%,#a9d8d2 50% 100%)}
+#portrait:before{content:"";position:absolute;background:linear-gradient(#fff8d600 65%,#68b8b270 65%);inset:0;transform:skewY(-6deg)}
+#portrait canvas{width:100%;height:100%;display:block;position:relative}
+#school .bubble{flex:1;min-width:0;position:relative;border-radius:15px;background:#e8f2f2;padding:12px 18px}
+#school .bubble:before{content:"";position:absolute;left:-11px;top:42%;border-block:12px solid transparent;border-right:12px solid #e8f2f2}
+#school .speaker{display:flex;align-items:center;justify-content:space-between}
+#school .replay{font-size:15px;padding:4px 11px;min-height:36px}
+#school .listen-tools{display:flex;gap:8px;flex-wrap:wrap}
+#school .listen{color:white;background:#116860;border-color:#116860}
+#school .listen:hover{background:#16534f}
+#school .award{display:flex;gap:9px;align-items:center;color:#895108;font-size:19px;font-weight:bold;margin-top:14px}
+#school .rail-ticket{position:relative;max-width:580px;display:flex;align-items:stretch;overflow:hidden;justify-content:space-between;border-radius:10px;margin:14px auto;background:#f6f3e8;border:1px solid #bac7c4;box-shadow:0 3px 0 #102f4214;color:#133d51;font-weight:bold;line-height:1.5}
+#school .rail-ticket>div{padding:12px 24px;border-top:7px solid #13696e}
+#school .rail-ticket .stub{background:#ffefd3;border-left:2px dashed #bcad92;border-top-color:#f0b654}
+#school .rail-ticket small{font-size:15px;color:#426779}
+#school .rail-ticket strong{font-size:1.23em;display:block;letter-spacing:.06em}
+#school .rail-ticket span{font-size:17px}
+#school .rail-ticket i{display:block;height:18px;background:repeating-linear-gradient(to right,#26485d 0 2px, transparent 2px 4px,#26485d 4px 5px,transparent 5px 7px,#26485d 7px 11px,transparent 11px 13px)}
+#school article>div+div{margin-top:7px}
+#school article>button{margin-top:10px}
+#school .route li{padding:0 2px}
+#school .word{max-width:100%}
+#school .bank:has(.word:nth-child(4)) .word{flex:1 0 45%;text-align:left}
+#school footer{position:sticky;bottom:0;z-index:2}
+#school section{scroll-margin-bottom:90px}
+#school :is(.feedback,.options){scroll-margin-bottom:100px}
+.on-duty #pa-banner{white-space:normal;line-height:1.5;text-align:center}
+@media(max-width:720px){
+  #school .exchange{gap:12px;align-items:flex-start}
+  #portrait{width:95px}
+  #school .bubble{padding:9px 10px}
+  #school .bubble:before{top:32px}
+  #school .speaker{font-size:15px;letter-spacing:0;flex-wrap:wrap;gap:4px}
+  #school .line-art{width:82px}
+  #school .rail-ticket>div{padding:8px 10px}
+  #school .rail-ticket strong{font-size:21px}
+  #school .rail-ticket span{font-size:15px}
+  #school .script-box{padding:10px}
+  #school .bank:has(.word:nth-child(4)) .word{flex-basis:100%}
+  #school .results div{font-size:14px}
+  #school .listen-tools button{width:100%}
+  #school :is(.feedback,.options){scroll-margin-bottom:145px}
+}
+@media(max-height:500px){#school footer{position:static}}
+#school .ticket-award{display:flex;align-items:center;gap:18px;margin:10px 0}
+#school .ticket-award .rail-ticket{flex:1;margin:0;max-width:none}
+#school .ticket-award .award{margin:0}
+#school.speaking #portrait{box-shadow:0 0 0 4px #3dbaa8}
+#school.speaking .speaker:after{content:"說話中";font-size:14px;letter-spacing:.02em}
+@media(max-width:720px){
+  #school .ticket-award{display:block}
+  #school .ticket-award .award{margin-top:7px;font-size:17px}
+  #school .ticket-award .award svg{width:25px;height:29px}
+  #school header:has(.tools) .platform{display:none}
+  #school header:has(.tools){gap:5px}
+  #school .tools button{min-height:38px}
+  #school .format{margin-left:10px}
+}
+
+
+/* 月臺時刻表，三欄簡表與五欄班次表共用同一套欄寬 */
+#school .ticket-strip{border-radius:8px 8px 0 0;border:1px solid #e4c994;background:#fff1d2;color:#35414a;padding:6px 12px;font-weight:650;font-size:17px}
+#school .ticket-strip b{display:inline-block;margin-right:10px;color:#81500c}
+#school .rail-clue{font-size:.9em;margin:0 0 9px}
+#school .timetable{--columns:1fr 1.1fr 1fr 1fr 1fr;overflow:hidden;border-radius:0 0 10px 10px;background:#092231;color:#fff5d1;box-shadow:0 3px 0 #0d364520;padding:5px 10px 9px;font-size:clamp(18px,1.6vw,23px);font-variant-numeric:tabular-nums}
+#school .timetable.simple{--columns:1fr 1.3fr 1fr}
+#school .timetable .zy-reading{color:#a9e3e6}
+#school .board-name{display:flex;gap:8px;align-items:center;font-weight:700;border-bottom:2px solid #f0b85c;padding:4px 4px 8px}
+#school .board-name b{margin-right:auto;color:white;font-size:18px;letter-spacing:.12em}
+#school .board-action{border-color:#85afa8;background:#144457;color:white;min-height:36px;font-size:16px;padding:4px 12px}
+#school .board-action:hover{background:#1e5a66}
+#school .departure,#school button.departure{display:grid;width:100%;grid-template-columns:var(--columns);align-items:center;text-align:center;background:transparent;border-radius:0;border:0;border-bottom:1px solid #ffffff25;padding:5px 0;color:#ffdc87;font-size:1em;font-weight:700;line-height:1.36;letter-spacing:.02em}
+#school .departure:last-child{border-bottom:0}
+#school .departure:not(.headings):nth-child(odd){background:#153445}
+#school .platform.origin{white-space:nowrap;font-size:18px}
+#school .timetable:not(.simple) .departure:not(.headings)>span:last-child{color:#95eac8}
+#school .timetable:not(.simple) .departure:not(.headings).changed>span:last-child{color:#ffae8d}
+#school .departure.headings{font-size:.84em;color:#cfe2e8;font-weight:500}
+#school button.departure:hover:enabled,#school button.departure:focus-visible{background:#225061;outline-offset:-3px}
+#school button.departure[aria-pressed=true]{background:#205b5b;box-shadow:inset 0 0 0 2px #7bf6da;border-radius:5px}
+#school .advisory{font-size:.88em;line-height:1.5;padding:9px 14px;margin-top:10px;border-left:5px solid #e9a940;background:#fff1d5;color:#413a2c}
+#school .advisory b{color:#914710}
+#school .confirmed{background:#e3efed;padding:9px 15px;border-radius:10px;text-align:center}
+#school .confirmed b{color:#fff;background:#11675d;padding:2px 9px;border-radius:5px}
+#school.board-open{width:min(1120px,96vw)}
+#school .enlarged{border-radius:10px;font-size:clamp(27px,3.1vw,38px);padding:8px 18px}
+#school.big .timetable{font-size:1em}
+#school.big .enlarged{font-size:1.35em}
+#school .enlarged .departure{padding:9px 0}
+#school .enlarged~.advisory{font-size:1.14em}
+#school.picture-sort :is(.bank,.sentence){justify-content:center}
+#school.picture-sort .word{padding:7px 8px;min-width:0;max-width:32%;margin:0;font-size:.96em}
+#school .boarding-art{display:block;width:125px;max-width:100%;height:auto;margin:0 auto 6px}
+#school.picture-sort .word.placed{border-width:2px}
+#school.picture-sort .sentence .word{position:relative}
+#school.picture-sort .sentence .word:before{content:counter(list-item);counter-increment:list-item;position:absolute;left:.2em;top:.2em;font:bold 16px/1.6 Arial,sans-serif;color:white;background:#11675d;border-radius:50%;width:1.6em}
+#school.picture-sort .sentence{counter-reset:list-item}
+.watch-train :is(#compass-bar,#reticle-wrap,#touch-controls){display:none!important}
+#boarding-caption{display:block;color:#fff3cd;letter-spacing:.04em;font-size:18px;padding:0 10px}
+.on-duty.watch-train.touch-mode #lesson-bar{bottom:16px}
+#school:has(.timetable) header{padding-block:12px}
+#school:has(.timetable) section{padding-block:12px}
+#school:has(.timetable) footer{padding-block:9px}
+#school .timetable:not(.enlarged) .departure{padding-block:3px;min-height:39px}
+#school .timetable:not(.enlarged) .headings{min-height:28px}
+#school:has(.timetable) .rail-clue{margin-bottom:6px}
+#school.board-open .rail-ticket{margin:0 auto 9px}
+#school .timetable button.departure{scroll-margin-block:8px 100px}
+#school:has(.timetable) .choice{scroll-margin-bottom:92px}
+#school .timetable+.advisory{scroll-margin-bottom:100px}
+@media(min-width:960px){
+  #school:has(.compare-board){width:min(1150px,96vw)}
+  #school:has(.compare-board) section{display:grid;grid-template-columns:1.04fr 1fr;gap:8px 20px;align-items:start}
+  #school .compare-board{grid-row:1 / span 3}
+  #school .compare-board+.prompt{margin:0}
+  #school:has(.compare-board) .choices{grid-column:2;flex-direction:column}
+  #school:has(.compare-board) :is(.options,.feedback,#voice-note){grid-column:1/-1}
+  #school .compare-board .timetable{font-size:19px}
+  #school .compare-board .advisory{font-size:18px}
+}
+@media(max-width:720px){
+  #school.board-open .platform{display:none}
+  #school.board-open header{padding-block:7px}
+  #school.board-open .rail-ticket>div{padding:4px 10px}
+  #school.board-open .rail-ticket strong{font-size:19px}
+  #school .enlarged~.advisory{font-size:1em}
+  #school .enlarged:not(.simple) .departure:not(.headings){padding:5px 0;row-gap:1px}
+  #school .timetable,#school.big .timetable{padding:4px;font-size:clamp(15px,4.3vw,20px)}
+  #school .departure.headings{font-size:14px}
+  #school .departure,#school button.departure{min-height:41px;padding:4px 0}
+  #school .board-name{gap:5px}
+  #school .board-name b{font-size:15px;letter-spacing:0}
+  #school .board-action{padding:4px 6px;font-size:14px}
+  #school .ticket-strip{font-size:15px;line-height:1.7;padding:5px 7px}
+  #school .ticket-strip b{margin-right:4px}
+  #school .enlarged,#school.big .enlarged{font-size:clamp(20px,5.6vw,28px)}
+  #school .enlarged:not(.simple){--columns:1fr 1fr 1fr}
+  #school .enlarged:not(.simple) .headings{display:none}
+  #school .enlarged:not(.simple) .departure{padding:8px 0;row-gap:5px}
+  #school .enlarged:not(.simple) .departure>span:nth-child(4){grid-column:1/3}
+  #school .enlarged:not(.simple) .departure>span:nth-child(4):before{content:"月臺　";font-size:16px;color:#deebef}
+  #school .enlarged.original .departure>span:nth-child(4):before{content:"原月臺　"}
+  #school .enlarged:not(.simple) .departure>span:first-child:after{content:" 次";font-size:15px}
+  #school.picture-sort .word{width:31%;max-width:31%;padding:5px;font-size:18px}
+  #school.picture-sort :is(.sentence,.bank){gap:5px;padding:6px}
+  #boarding-caption{font-size:15px;padding:0;max-width:64vw}
+}
+
+
+/* 失物協尋：字母標示物品，柱號供選擇搜尋區，不標明答案。 */
+.finding #compass-arrow{display:none}
+#item-spots{position:fixed;inset:0;z-index:38;pointer-events:none}
+#item-spots .spot:not([hidden]){position:absolute;display:grid;place-items:center;transform:translate(-50%,-170%);border-radius:50%;width:42px;height:42px;padding:0;border:2px solid white;color:#152f40;background:#ffd47b;box-shadow:0 2px 9px #071e3b80;font:bold 20px/1 Arial;cursor:pointer;pointer-events:auto}
+#item-spots .spot:after{content:"";position:absolute;top:100%;height:31px;border-left:2px solid #fff;filter:drop-shadow(0 0 2px #042235)}
+#item-spots .spot:before{content:"";position:absolute;inset:-4px -5px -52px}
+#item-spots .spot:hover{background:#ffedb5;outline:3px solid #0e756c}
+#lesson-bar button.zone[aria-pressed=true],#lesson-bar button.zone[aria-pressed=true]:hover{background:#e2faf2;color:#0e564e;border-color:#b7fff1}
+#school .lost-line{background:#e5f2ee;border-radius:9px;border-left:5px solid #198178;padding:10px 15px;font-size:.94em}
+#school .lost-line strong{font-size:16px;color:#126b64;margin-right:14px;white-space:nowrap}
+#school .inspect-layout{display:grid;grid-template-columns:1.23fr 1fr;gap:20px;margin-top:14px}
+#school #item-view{position:relative;background:radial-gradient(ellipse at center,#fffef7,#e2e4da);border:1px solid #bbc4bf;border-radius:13px;overflow:hidden}
+#school #item-view canvas{display:block;width:100%;aspect-ratio:812/476;touch-action:none;cursor:grab;filter:drop-shadow(0 9px 6px #26212c45)}
+#school #item-view canvas:active{cursor:grabbing}
+#school .detail h3{font-size:21px;margin-bottom:6px}
+#school .object-desc{color:#0d605c;font-size:.92em}
+#school .inspect-tools{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+#school .inspect-tools button{font-size:16px;padding:8px 12px;flex-grow:1;min-height:42px}
+#school .inspect-tools .mini-item{min-width:54px;padding:7px}
+#school .compare-btn{width:100%;margin-top:10px;font-size:16px;min-height:43px;padding:8px}
+#school .evidence{display:flex;align-items:center;gap:18px;margin:10px 0}
+#school .evidence img{display:block;width:32%;background:linear-gradient(155deg,#f9f7ef,#d8dcd9);border-radius:8px;max-width:182px}
+#school .evidence div{font-size:17px;line-height:1.6}
+#school .evidence strong{color:#075f56;font-size:19px}
+#school .samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(204px,1fr));gap:10px;margin-top:14px}
+#school .sample{font-weight:500;text-align:left;padding:6px 10px}
+#school .sample .evidence{margin:5px;display:block}
+#school .sample .evidence img{width:100%;max-width:none;margin-bottom:12px}
+#school .custody{border:1px solid #b9cec6;background:linear-gradient(153deg,#f7f9ef,#f2f7f9);border-radius:10px;overflow:hidden;margin:14px 0 4px}
+#school .seal{border-bottom:1px dashed #c8b087;color:#6a4112;background:repeating-linear-gradient(120deg,#ffe6af 0 10px,#ffeabb 10px 20px);font-size:16px;line-height:1.6;padding:6px 16px;letter-spacing:.09em}
+#school .custody .evidence{margin:8px 18px}
+#school .bag-status{background:#13584e;color:white;padding:5px 16px;font-size:16px}
+@media(max-width:720px){
+ .finding #lesson-bar:not([hidden]){display:grid;grid-template-columns:repeat(4,1fr);width:min(380px,96vw);gap:5px}
+ .finding #lesson-bar button{padding:6px 3px;min-height:41px}
+ .finding #lesson-bar .primary{grid-row:1;grid-column:4;margin:0}
+ .finding #lesson-bar .zone{grid-row:2}
+ .finding #lesson-bar .zone:last-of-type{grid-column:3/5}
+ .finding #lesson-bar .zone[data-do="zone2"]{grid-column:2/4}
+ #school .inspect-layout{grid-template-columns:1fr;gap:10px}
+ #school .inspect-layout .fine{margin-top:4px;font-size:15px}
+ #school .inspect-tools{gap:4px}
+ #school .inspect-tools button{padding:6px;font-size:15px}
+ #school .compare-btn{margin-top:6px}
+ #school .evidence{gap:8px}
+ #school .evidence div,#school .evidence strong{font-size:15px}
+ #school .samples{grid-template-columns:1fr 1fr;gap:5px}
+ #school .sample{padding:2px}
+ #school .detail h3{margin:0}
+ #school .lost-line{padding:8px 10px}
+ #item-spots .spot:not([hidden]){width:38px;height:38px;font-size:18px}
+ #school:has(#item-view) header{padding-block:8px}
+ #school:has(#item-view) section{padding:10px 12px}
+}
+@media(max-height:510px){
+ .finding #lesson-bar:not([hidden]){display:flex;flex-wrap:nowrap;width:max-content;max-width:96vw;gap:4px;bottom:6px}
+ .finding #lesson-bar button{padding:6px;font-size:14px;min-height:36px}
+ #item-spots .spot:not([hidden]){width:34px;height:34px}
+}
+
+/* 值勤日誌與交班成果 */
+#school .master #portrait{width:120px}
+#school .master .bubble{display:flow-root}
+#school .log-art{float:right;width:115px;margin-left:10px}
+#school.journal-lesson .exchange{margin-bottom:12px}
+#school.journal-lesson .sentence{counter-reset:event;justify-content:flex-start}
+#school.journal-lesson .placed::before{counter-increment:event;content:counter(event);display:inline-block;margin-right:8px;border-radius:100%;background:#176c68;color:white;font:bold 16px/24px Arial;width:24px;text-align:center}
+#school.journal-lesson .sentence .placed{flex:1 1 44%;text-align:left}
+#school .journal-desk,#school .medals{display:grid;grid-template-columns:1.65fr 1fr;gap:18px}
+#school .journal-desk>div{min-width:0}
+#school textarea{display:block;width:100%;box-sizing:border-box;font:inherit;color:#103747;border:1.5px solid #88aaa9;border-radius:10px;padding:10px 14px;margin:8px 0 5px;background:repeating-linear-gradient(white 0 calc(1.65em - 1px),#d4e5e7 calc(1.65em - 1px) 1.65em) local;background-origin:content-box;resize:vertical;touch-action:auto}
+#school textarea:focus{outline:3px solid #efb657}
+#school .writing-note,#school .save-note,#word-status{font-size:16px;line-height:1.5;color:#46606c}
+#word-status{font-weight:bold;color:#0e7161}
+#school fieldset{padding:10px 14px;border:1px solid #a4c7c2;border-radius:12px;min-width:0;background:#e7f3ef;margin:0;font-size:.86em}
+#school legend{font-weight:bold;color:#0e625d}
+#school fieldset label{display:flex;align-items:center;gap:8px;min-height:43px;cursor:pointer}
+#school fieldset input{width:22px;height:22px;accent-color:#08736b;flex:none;cursor:pointer}
+#school .event-log{margin-top:10px}
+#school summary{color:#125e60;font-size:.9em;font-weight:bold;cursor:pointer;padding:7px 0}
+#school .duty-log{list-style:none;font-size:.82em;padding:0;margin:0}
+#school .duty-log li{display:flex;gap:15px;padding:6px;border-bottom:1px solid #d4dedc}
+#school .duty-log b{color:#13645e;min-width:3.2em}
+#school .notepaper{background:#fff9e8;border:1px solid #e7d5a9;border-left:6px solid #e2a343;border-radius:6px;padding:15px 20px;box-shadow:0 3px #173b4012}
+#school .notepaper>div,#school .tally{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#school .notepaper span,#school .tally span{font-size:16px;font-weight:bold;color:#186a63}
+#school .notepaper p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;line-height:2;background:repeating-linear-gradient(transparent 0 calc(2em - 1px),#e6dabc calc(2em - 1px) 2em)}
+#school .notepaper p:has(.zy){background:none}
+#school .teacher-review{margin-bottom:12px}
+#school.outcome{width:min(895px,96vw)}
+#school.outcome header{padding:12px 24px}
+#school.outcome section{padding:12px 24px 15px;overflow-wrap:anywhere}
+#school .log-tabs{display:flex;gap:5px;padding:4px;background:#e1edeb;border-radius:12px;margin-bottom:14px}
+#school .log-tabs button{flex:1;padding:5px;border:0;min-height:40px;background:transparent}
+#school .log-tabs button[aria-pressed=true]{background:white;box-shadow:0 2px 6px #0e393b22;color:#0a665e}
+#school.outcome .master{font-size:.88em}
+#school.outcome .master .bubble{padding:10px 16px}
+#school.outcome .master #portrait{width:102px}
+#school .tally{margin:12px 0 6px}
+#school .medals{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#school .medals>div{border:1px solid #d2e0de;display:flex;align-items:center;padding:9px 6px;gap:10px;border-radius:12px;background:#fff;font-size:17px}
+#school .medals span{display:block;font-size:14px;line-height:1.6;color:#385566}
+#school .badge-icon{position:relative;flex:none;background:var(--ink);width:48px;height:48px;color:white;display:grid;place-items:center;border-radius:100%;border:3px solid #ffda8e;outline:1px solid #cb963e;box-shadow:0 3px #b57426}
+#school .badge-icon svg{width:84%}
+#school .save-note{margin-top:5px}
+#school .certificate{text-align:center;border:3px double #aa7026;color:#0c3b49;background:radial-gradient(ellipse at center,#fffdf4 0 60%,#fff1c9);outline:1px solid #bf8e4f;outline-offset:-10px;padding:20px 30px;border-radius:12px}
+#school .rail-ornament{display:flex;align-items:center;justify-content:center;gap:12px;color:#925b12}
+#school .rail-ornament:before,#school .rail-ornament:after{content:"";width:24%;height:4px;border-block:1px solid #cd9b4e}
+#school .rail-ornament svg{width:44px}
+#school .cert-title{font-family:DFKai-SB,"Noto Serif TC",serif;font-size:clamp(29px,4.3vw,52px);font-weight:bold;line-height:1.4;letter-spacing:.13em;text-indent:.13em}
+#school .certificate strong{letter-spacing:.25em;color:#955815}
+#school .certificate p{font-size:.86em;line-height:1.82;margin:12px 0}
+#school .cert-badges{display:grid;grid-template-columns:repeat(6,1fr);font-size:15px;font-weight:bold}
+#school .cert-badges svg{display:block;margin:0 auto 2px;width:36px}
+#school .cert-base{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:16px;font-size:16px;gap:10px}
+#school .cert-base b{border:4px double;border-radius:7px;padding:5px 6px;transform:rotate(-9deg);color:#af3b2c;font:bold 20px/1.05 DFKai-SB,serif}
+@media(prefers-reduced-motion:no-preference){
+ #school.celebrate .badge-icon,#school.certificate .cert-base b{animation:stamp .49s ease-out backwards}
+ #school.celebrate .medals>div:nth-child(2) .badge-icon{animation-delay:.08s}
+ #school.celebrate .medals>div:nth-child(3) .badge-icon{animation-delay:.16s}
+ #school.celebrate .medals>div:nth-child(4) .badge-icon{animation-delay:.24s}
+ #school.celebrate .medals>div:nth-child(5) .badge-icon{animation-delay:.32s}
+ #school.celebrate .medals>div:nth-child(6) .badge-icon{animation-delay:.4s}
+}
+@keyframes stamp{0%{opacity:0;scale:1.65;rotate:-14deg}60%{scale:.91}85%{scale:1.05}100%{opacity:1;scale:1}}
+@media(max-width:835px){
+ #school .medals{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #school .journal-desk{grid-template-columns:1fr}
+ #school .journal-desk fieldset{display:grid;grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:620px){
+ #school .master #portrait,#school.outcome .master #portrait{width:76px}
+ #school .master .bubble{padding:9px 11px}
+ #school .master .log-art{width:76px;float:none;margin:0 auto 6px;display:block}
+ #school.journal-lesson .sentence .placed{flex-basis:100%}
+ #school.outcome header,#school.outcome section{padding:12px}
+ #school .cert-badges{grid-template-columns:repeat(3,1fr);font-size:13px;row-gap:7px}
+ #school .cert-badges svg{width:30px}
+ #school .certificate{padding:14px 13px}
+ #school .cert-base{font-size:14px;gap:5px}
+ #school .log-tabs button{font-size:15px}
+ #school .journal-desk fieldset{display:block}
+ #school.outcome .master{display:block}
+ #school.outcome .master #portrait{width:64px;float:left;z-index:1;margin:7px 10px 5px 7px}
+ #school.outcome .master .bubble{display:block;min-height:72px;padding:9px 11px}
+ #school.outcome .master .bubble:before{display:none}
+ #school .medals{grid-template-columns:1fr}
+ #school .notepaper{padding:12px}
+ #school .duty-log li{gap:4px}
+ #school .journal-desk textarea{height:9.3em}
+ #school.outcome .save-note,#school .writing-note{font-size:14px}
+}
+@media print{
+ html,body,body.on-duty{height:auto!important;width:auto!important;position:static!important;overflow:visible!important;background:white!important}
+ body>*:not(#school),#school.outcome :is(footer,nav,#voice-note,.save-note,.headbtn),#school.certificate header{display:none!important}
+ #school.outcome{position:static!important;inset:auto!important;display:block;margin:auto!important;max-width:none;width:100%;height:auto!important;max-height:none!important;overflow:visible!important;box-shadow:none;font-size:16px;print-color-adjust:exact}
+ #school.outcome::backdrop{background:transparent;backdrop-filter:none}
+ #school.outcome .medals{grid-template-columns:repeat(2,1fr)}
+ #school.outcome .certificate{padding:45px 20px;break-inside:avoid}
+ #school.outcome .cert-badges{grid-template-columns:repeat(6,1fr)}
+ #school.outcome *{animation:none!important}
+}
+

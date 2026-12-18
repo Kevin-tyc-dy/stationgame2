@@ -1,0 +1,63 @@
+/* Station wayfinding, shared by touch and keyboard play. */
+#school .explore-entry,#school .explore-entry:hover{background:#126d67;color:white;border-color:#0d5c55}
+#school.wing-dialog{width:min(750px,96vw)}
+#school.wing-dialog section{padding:16px 24px}
+#school.wing-dialog footer{justify-content:center}
+#school.wing-dialog footer .primary{margin:0;padding-inline:16px;font-size:17px}
+#school .wing-plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:18px 26px;border:1px solid #d5ded8;background-color:#ecf2ec;background-image:radial-gradient(#96afa35c 1px,transparent 1px);background-size:14px 14px;border-radius:16px;padding:14px}
+#school .wing-plan button{position:relative;padding:5px 3px;line-height:1.3;border:2px solid var(--way);background:#fffdf8;color:var(--way);display:grid;justify-items:center;align-content:center;gap:3px;min-height:85px}
+#school .wing-plan button.way[aria-pressed=true],#school .wing-plan .way:hover{background:var(--way);color:#fff;box-shadow:0 2px 7px #14323622}
+#school .wing-plan button.way[aria-pressed=true]{outline:3px solid #eaa93a;outline-offset:2px}
+#school .wing-plan .way span{letter-spacing:.07em;font:bold 14px "Microsoft JhengHei",sans-serif}
+#school .wing-plan .way small,#school .wing-plan .hub small{color:inherit;font:500 14px "Microsoft JhengHei",sans-serif;letter-spacing:.035em}
+#school .wing-plan .way0{grid-area:1/2}
+#school .wing-plan .way1{grid-area:2/3}
+#school .wing-plan .way2{grid-area:3/2}
+#school .wing-plan .way3{grid-area:2/1}
+#school .wing-plan .hub{grid-area:2/2;background:#143c50;color:#ffdf8e;border-color:#143c50}
+#school .wing-plan .way:before{content:"";position:absolute;background:var(--way)}
+#school .wing-plan :is(.way0,.way2):before{width:7px;height:20px;left:calc(50% - 3.5px)}
+#school .wing-plan .way0:before{top:100%}
+#school .wing-plan .way2:before{bottom:100%}
+#school .wing-plan :is(.way1,.way3):before{height:7px;width:28px;top:calc(50% - 3.5px)}
+#school .wing-plan .way1:before{right:100%}
+#school .wing-plan .way3:before{left:100%}
+#school .wing-tip{text-align:center;font-size:.92em;margin-top:10px;font-weight:700}
+#school.wing-dialog .fine{margin:5px 0 0;text-align:center}
+.in-patrol #minimap-canvas{width:100%;height:100%}
+.in-patrol #minimap-wrap{border-radius:11px;background:#0b2939e8}
+.in-patrol #minimap-label{display:none}
+.in-patrol #lesson-bar [data-do=map]{color:#fff0bc;border-color:#e6c279}
+@media(max-width:660px),(max-height:570px){
+ #school.wing-dialog header,#school.wing-dialog section,#school.wing-dialog footer{padding:9px 10px}
+ #school .wing-plan{gap:12px 14px;padding:9px}
+ #school .wing-plan button{font-size:14px;min-height:72px;padding:5px 2px}
+ #school .wing-plan .way small,#school .wing-plan .hub small{font-size:12px}
+ #school .wing-plan :is(.way0,.way2):before{height:14px;width:5px}
+ #school .wing-plan :is(.way1,.way3):before{width:16px;height:5px}
+ #school.wing-dialog footer{position:sticky;bottom:0;gap:4px}
+ #school.wing-dialog footer :is(button,button.primary){font-size:14px;padding:6px;min-height:40px}
+ #school.wing-dialog .fine{font-size:14px}
+ #school .wing-tip{font-size:16px}
+ .in-patrol #lesson-bar{justify-content:center}
+ .in-patrol #lesson-bar button.primary{margin:0}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #school.wing-dialog .platform,.wing-plan .way span{display:none}
+ #school.wing-dialog h2{font-size:18px}
+ #school.wing-dialog header{padding:4px 12px}
+ #school .wing-plan button{min-height:50px;gap:0}
+ #school.wing-dialog section{display:grid;grid-template-columns:60% 40%;align-items:center;gap:0;padding:6px}
+ #school .wing-plan{grid-row:1/3}
+ #school.wing-dialog section :is(.wing-tip,.fine){padding:0 8px;margin:0}
+}
+
+#school .wing-plan b{text-wrap:balance}
+#school.tour-question .choice:disabled[aria-pressed=true]{opacity:1;background:#dbf4ea;color:#09594c;border-color:#147760}
+#school.tour-question .choice:enabled[aria-pressed=true]{color:#7b321a;background:#ffead5;border-color:#c05a32}
+@media(max-width:370px){
+ #school.wing-dialog footer button{flex:1;padding-inline:3px}
+ #school.wing-dialog footer button.primary{padding-inline:3px}
+ #school.wing-dialog footer{padding-inline:5px}
+}
+

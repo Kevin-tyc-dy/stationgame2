@@ -1,0 +1,98 @@
+/* Match the station sign and the two activity buttons. */
+#title-page #join-ticket[hidden],#join-ticket [hidden],#join-dialog [hidden]{display:none!important}
+#title-page #join-ticket{
+  width:clamp(312px,31vw,510px);max-width:100%;margin-top:12px;
+  display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;
+  padding:11px 13px;text-align:left;gap:12px;border-radius:12px;
+  border:1px solid #a6e4d97a;background:#082e3eea;color:#fffdf6;
+  font-family:"Microsoft JhengHei","PingFang TC",sans-serif;line-height:1.36;
+}
+#title-page #join-ticket:hover{background:#104658;border-color:#e8fff8}
+#title-page #join-ticket .join-symbol{color:#a9e8da}
+#join-ticket .join-label{min-width:0;display:grid;gap:3px}
+#join-title{font-size:clamp(16px,1.24vw,22px);letter-spacing:.055em}
+#join-caption{color:#c2dfdc;font-size:clamp(12px,.95vw,16px)}
+#join-address{color:#f8f5e3;font:clamp(12px,.94vw,16px)/1.45 Consolas,monospace;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#join-ticket .join-link{display:flex;align-items:center;gap:4px;color:#ffcf81;font-size:14px;font-weight:bold}
+#title-page #join-ticket.with-code{grid-template-columns:auto minmax(0,1fr);padding:9px 14px 9px 9px;position:relative}
+#title-page #join-ticket.with-code .join-symbol{display:none}
+#join-ticket.with-code .join-label{gap:6px}
+#join-ticket.with-code .join-link{position:absolute;top:17px;right:14px}
+#join-small,#join-large{display:block;background:white;image-rendering:pixelated;aspect-ratio:1}
+#join-small{width:clamp(96px,9vw,140px);border-radius:5px}
+#join-dialog{
+  position:fixed;inset:0;margin:auto;padding:0;width:min(540px,94vw);max-width:none;
+  color:#123a49;border:none;border-radius:18px;background:#fffcf5;
+  max-height:95vh;max-height:95dvh;overflow:auto;overscroll-behavior:contain;
+  font:500 18px/1.6 "Microsoft JhengHei","PingFang TC",sans-serif;
+  box-shadow:0 18px 78px #04172469;
+}
+#join-dialog::backdrop{background:#041523c9;backdrop-filter:blur(6px)}
+#join-dialog header{display:flex;align-items:center;justify-content:space-between;padding:15px 24px;background:#103548;color:white;border-bottom:4px solid #f4c273}
+#join-dialog h2{font-size:1.34em;line-height:1.35;letter-spacing:.07em;margin:2px 0 0}
+#join-dialog small{display:block;color:#bce3dd;font-size:14px;letter-spacing:.07em}
+#join-dialog button,#join-network{font:700 16px/1.4 "Microsoft JhengHei",sans-serif;cursor:pointer;padding:9px 18px;min-height:44px;border-radius:10px;background:#0b6e68;color:white;border:1px solid transparent}
+#join-dialog button:hover{background:#10565b}
+#join-dialog button:focus-visible,#join-network:focus-visible{outline:3px solid #edac45;outline-offset:2px}
+#join-dialog #join-close{font-size:20px;padding:5px;width:44px;border-color:#ffffff52;background:#ffffff0d}
+#join-dialog #join-close:hover{background:#ffffff30}
+#join-live,#join-offline{padding:18px 24px 20px}
+#join-dialog p{margin:0}
+#join-offline ol{margin:12px 0;padding-left:1.45em}
+#join-offline li{margin:9px 0}
+#join-offline li::marker{font-weight:bold;color:#14746d}
+#join-offline b{color:#0c6664}
+#join-dialog .join-fine{font-size:14px;color:#46626d;line-height:1.55;margin-top:12px}
+#join-refresh{margin-top:13px}
+#join-dialog.with-code{width:min(94vw,max(520px,72vh))}
+#join-live{text-align:center}
+.join-code{width:max-content;max-width:100%;margin:0 auto 13px;overflow:hidden;border-radius:8px;box-shadow:0 0 0 1px #d8ddd8}
+#join-large{width:min(77vw,57vh);width:min(77vw,57dvh);height:auto;max-width:100%}
+#join-url{font:700 clamp(15px,1.4vw,22px)/1.46 Consolas,monospace;color:#065f5c;padding:8px 0 12px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#join-networks{display:block;font-size:15px;margin-top:10px}
+#join-network{margin-left:8px;background:white;color:#123a49;border-color:#9db3b3;padding-inline:7px}
+#join-result:not(:empty){display:inline-block;padding-left:10px;font-size:15px;color:#07665b}
+@media(min-aspect-ratio:6/5) and (min-height:591px){
+  #title-page .title-center{padding-block:12px}
+  #title-page .title-menu{margin-top:clamp(16px,3.4vh,45px)}
+}
+@media(max-aspect-ratio:6/5){
+  #title-page #join-ticket{width:100%}
+}
+@media(max-width:730px),(max-height:590px),(max-aspect-ratio:6/5) and (max-height:970px){
+  #title-page #join-ticket,#title-page #join-ticket.with-code{display:flex;justify-content:center;gap:9px;padding:9px;min-height:44px;margin-top:9px}
+  #title-page #join-ticket.with-code .join-symbol{display:block}
+  #title-page #join-ticket .join-symbol{width:23px;height:23px}
+  #join-ticket #join-small,#join-ticket #join-address,#join-ticket #join-caption,#join-ticket .join-link svg{display:none}
+  #title-page #join-ticket .join-link{position:static}
+  #join-ticket #join-title{font-size:15px}
+  #join-ticket.with-code #join-open{font-size:0}
+  #join-ticket.with-code #join-open:after{content:"查看 QR Code";font-size:14px}
+  #join-dialog{font-size:16px}
+  #join-live,#join-offline{padding:14px 16px}
+  #join-dialog header{padding:10px 17px}
+}
+@media(max-height:510px) and (min-aspect-ratio:6/5){
+  #title-page #join-ticket,#title-page #join-ticket.with-code{width:clamp(245px,39vw,350px);min-height:37px;margin-top:6px;padding:5px}
+  #title-page .title-center{padding-block:4px}
+}
+@media(orientation:landscape) and (max-height:800px){
+  #join-dialog.with-code{width:min(94vw,118vh,1040px)}
+  #join-dialog.with-code #join-live{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(215px,1fr);gap:18px;align-items:center}
+  #join-large{width:min(45vw,calc(95dvh - 148px));height:auto}
+  .join-code{margin-bottom:0}
+  #join-dialog.with-code header{padding:9px 18px}
+}
+@media(orientation:landscape) and (max-height:510px){
+  #join-dialog.with-code{width:min(94vw,170vh)}
+  #join-dialog.with-code header small{display:none}
+  #join-dialog.with-code header{padding:4px 14px}
+  #join-dialog.with-code #join-live{padding:9px;gap:10px}
+  #join-large{width:min(46vw,calc(95dvh - 82px))}
+  #join-dialog .join-fine{margin-top:6px;font-size:13px}
+}
+
+@media(max-height:350px) and (orientation:landscape){
+  #title-page .title-wrap{padding-block:7px 4px}
+}
+

@@ -370,6 +370,8 @@
     }
     .touch-zoom-btn:active { transform: scale(0.94); }
     .touch-zoom-btn.zoomed { background: #0284c7; border-color: #bae6fd; }
+    /* 體感視角（陀螺儀）按鈕 */
+    .touch-gyro-btn.on { background: #16a34a; border-color: #bbf7d0; }
 
     .touch-shutter-btn {
       pointer-events: auto; touch-action: none;
@@ -1095,6 +1097,7 @@
         <div id="touch-joy-knob"></div>
       </div>
       <div id="touch-action-pad">
+        <button type="button" class="touch-zoom-btn touch-gyro-btn" id="touch-gyro-btn" aria-pressed="false">📱 體感視角：關</button>
         <button type="button" class="touch-zoom-btn" id="touch-zoom-btn">🔍 變焦 85mm</button>
         <button type="button" class="touch-shutter-btn" id="touch-shutter-btn">
           <span class="cam-ico">📷</span>
@@ -4647,6 +4650,90 @@
         e.stopPropagation();
         if (!state.started || state.modalOpen) return;
         takePhoto();
+      });
+
+      // =========================================================================
+      // iPad 體感視角：轉動平板就能轉動視角，像真的拿著相機。
+      // 只把每次轉動的「變化量」加到視角上，所以手指拖曳仍可同時微調方向。
+      // iOS 需要使用者點按按鈕才能詢問「動作與方向」權限，而且網頁必須是 https。
+      // =========================================================================
+      const gyro = { on: false, listening: false, got: false, yaw: null, pitch: null };
+      const gyroBtn = document.getElementById("touch-gyro-btn");
+      const gyroEuler = new THREE.Euler(), gyroOut = new THREE.Euler();
+      const gyroQuat = new THREE.Quaternion(), gyroScreenQuat = new THREE.Quaternion();
+      const gyroTilt = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); // 讓鏡頭朝向平板背面
+      const gyroZ = new THREE.Vector3(0, 0, 1);
+      const degToRad = Math.PI / 180;
+      if (gyroBtn && typeof window.DeviceOrientationEvent === "undefined") gyroBtn.hidden = true;
+
+      function gyroScreenAngle() {
+        const a = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle : (window.orientation || 0);
+        return a * degToRad;
+      }
+      function resetGyroBaseline() { gyro.yaw = null; gyro.pitch = null; }
+      function updateGyroButton() {
+        if (!gyroBtn) return;
+        gyroBtn.classList.toggle("on", gyro.on);
+        gyroBtn.setAttribute("aria-pressed", gyro.on ? "true" : "false");
+        gyroBtn.textContent = gyro.on ? "📱 體感視角：開" : "📱 體感視角：關";
+      }
+      function onDeviceOrientation(e) {
+        if (!gyro.on || e.alpha == null || e.beta == null || e.gamma == null) return;
+        gyro.got = true;
+        gyroEuler.set(e.beta * degToRad, e.alpha * degToRad, -e.gamma * degToRad, "YXZ");
+        gyroQuat.setFromEuler(gyroEuler).multiply(gyroTilt).multiply(gyroScreenQuat.setFromAxisAngle(gyroZ, -gyroScreenAngle()));
+        gyroOut.setFromQuaternion(gyroQuat, "YXZ");
+        const yaw = gyroOut.y, pitch = gyroOut.x;
+        if (gyro.yaw === null) { gyro.yaw = yaw; gyro.pitch = pitch; return; }
+        let dYaw = yaw - gyro.yaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        const dPitch = pitch - gyro.pitch;
+        gyro.yaw = yaw; gyro.pitch = pitch;
+        // 平板幾乎平放或翻面時角度會突然跳動，略過這一筆避免畫面亂轉。
+        if (Math.abs(dYaw) > 0.6 || Math.abs(dPitch) > 0.6) return;
+        // 自動帶路、上車動畫、開著視窗時不轉動，和手指拖曳的規則相同。
+        if (!state.started || state.modalOpen || state.mode !== "touch") return;
+        if ((typeof school !== "undefined" && school.guided) || (duty && duty.ride)) return;
+        player.yaw += dYaw;
+        player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch + dPitch));
+      }
+      window.addEventListener("orientationchange", resetGyroBaseline);
+      document.addEventListener("visibilitychange", resetGyroBaseline);
+
+      if (gyroBtn) gyroBtn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (gyro.on) {
+          gyro.on = false; updateGyroButton();
+          showToast("已關閉體感視角，可用手指拖曳畫面轉向。", "info", 2600);
+          return;
+        }
+        if (!window.isSecureContext) {
+          showToast("體感視角需要用 https 網址開啟（例如 GitHub Pages）。教室分享的 http 網址無法使用，請用手指拖曳轉向。", "danger", 5200);
+          return;
+        }
+        try {
+          if (typeof DeviceOrientationEvent.requestPermission === "function") {
+            const answer = await DeviceOrientationEvent.requestPermission();
+            if (answer !== "granted") {
+              showToast("沒有取得動作感測權限。請重新整理網頁，再按一次並選「允許」。", "danger", 5200);
+              return;
+            }
+          }
+        } catch (err) {
+          showToast("無法開啟體感視角，請重新整理網頁後再試一次。", "danger", 4200);
+          return;
+        }
+        if (!gyro.listening) { window.addEventListener("deviceorientation", onDeviceOrientation); gyro.listening = true; }
+        gyro.on = true; gyro.got = false; resetGyroBaseline(); updateGyroButton();
+        showToast("已開啟體感視角：轉動平板就能轉視角，手指拖曳仍可微調。", "success", 3400);
+        setTimeout(() => {
+          if (gyro.on && !gyro.got) {
+            gyro.on = false; updateGyroButton();
+            showToast("沒有收到陀螺儀資料，這台裝置可能不支援體感視角。", "danger", 4200);
+          }
+        }, 1800);
       });
 
       renderer.domElement.addEventListener("pointerdown", (e) => {

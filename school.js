@@ -276,6 +276,16 @@ function settings(){
   return '<div class="options">'+toggle("ruby","注音",ruby)+toggle("auto","自動朗讀",auto)+
     btn("rate","語速　"+rate+" 倍")+btn("large","字體　"+(large?"特大":"標準"))+'</div>';
 }
+// 畫質選項：自動、高、標準、省電。選擇存在 localStorage，重新整理後生效。
+const perf=window.STATION_PERF;
+const QUALITY_ORDER=["auto","high","standard","saver"];
+let qualityPick=perf&&perf.savedChoice?perf.savedChoice():"auto";
+function quality(){
+  if(!perf||!perf.names)return "";
+  const names=perf.names,applied=perf.applied||perf.tier,pending=qualityPick!==perf.choice;
+  return '<h3>畫質</h3><div class="options">'+btn("quality","畫質　"+names[qualityPick])+'</div><p class="fine">目前套用：'+names[applied]+'畫質'+
+    (perf.choice==="auto"?"（自動判斷）":"")+(pending?"。新的選擇在重新整理後生效。":"。")+'</p>';
+}
 function heading(){return "國語情境學習　/　"+levels[grade]}
 function openTrack(isHall){hall=isHall;patrol.chooseSet(null);pick()}
 function adjust(cmd){
@@ -283,6 +293,10 @@ function adjust(cmd){
   if(cmd==="ruby")ruby=!ruby;
   if(cmd==="large")large=!large;
   if(cmd==="rate")rate=rate===1 ? .7 : rate===.7 ? .85 : 1;
+  if(cmd==="quality"&&perf&&perf.setChoice){
+    qualityPick=QUALITY_ORDER[(QUALITY_ORDER.indexOf(qualityPick)+1)%QUALITY_ORDER.length];
+    perf.setChoice(qualityPick);
+  }
 }
 function pick(){
   if(room.needsLogin){
@@ -294,7 +308,7 @@ function pick(){
   const modes=["自動帶路","鍵盤滑鼠","平板觸控"];
   paint(hall?"站內巡檢":"月臺值勤",
     (room.student?'<div class="clue">'+book.escape(room.student.room)+'　'+room.student.seat+' 號　·　'+levels[grade]+'</div>':'<h3>選擇年級</h3><div class="grades">'+levels.map((l,i)=>btn("grade"+i,'<small>'+["一、二年級","三、四年級","五、六年級"][i]+'</small><b>'+l+'</b><span>'+descriptions[i]+'</span>',"grade",'aria-pressed="'+(grade===i)+'"')).join("")+
-    '</div>')+(hall?patrol.setMenu():"")+'<h3>閱讀設定</h3>'+settings()+'<h3>移動方式</h3><div class="options">'+modes.map((m,i)=>btn("mode"+i,m,"",'aria-pressed="'+(["guide","fps","touch"][i]===mode)+'"')).join("")+
+    '</div>')+(hall?patrol.setMenu():"")+'<h3>閱讀設定</h3>'+settings()+quality()+'<h3>移動方式</h3><div class="options">'+modes.map((m,i)=>btn("mode"+i,m,"",'aria-pressed="'+(["guide","fps","touch"][i]===mode)+'"')).join("")+
     '</div><p class="fine">'+({guide:"自動到達任務地點，點一下就能開始。",fps:"用 WASD 移動，滑鼠轉向，靠近金色標記按 E。",touch:"使用左側搖桿移動，滑動畫面轉向，靠近金色標記按「互動」。"}[mode])+'</p>',
     btn("home",room.student?"登出":"返回首頁")+(hall&&!room.student?btn("classic","拍照挑戰"):"")+((hall?patrol.last():lastReport())?btn("history","查看上次成果"):"")+(hall?btn("explore","四方探索","explore-entry"):"")+btn("intro",hall?"六站巡檢　→":"聽站長說明　→","primary"),"臺北車站　/　國語情境學習");
 }

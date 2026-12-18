@@ -3504,7 +3504,7 @@
         head.rotation.x=lookPitch+.026*breath+.023*Math.sin(phase*2+.71)*a;
         trunk.scale.y=1+.0035*breath;
         if(g.userData.phone){
-          head.rotation.x=.5+.032*breath;head.rotation.y=-.16;
+          if(!g.userData.talking){head.rotation.x=.5+.032*breath;head.rotation.y=-.16;}
           arms[0].rotation.x=-.27;elbows[0].rotation.x=-1.81+.047*breath;
           arms[0].rotation.y=.24;
         }
@@ -3637,6 +3637,30 @@
           a.phase+=travel*4.5/(data.size*Math.max(.52,a.gait));
         }
         stride(mesh,a.phase,a.gait);
+      }
+      // 旅客聊天時停下來轉向玩家；幫完忙會舉手揮一揮再繼續走。
+      const WAVE_SECONDS=2.4;
+      function chatPose(a){
+        const t=a.chat||(a.wave>0?a.waveTo:null);
+        if(!t)return null;
+        const p=a.p,d=Math.max(.3,Math.hypot(t.x-p.x,t.z-p.z));
+        const pitch=limit(-Math.atan2((t.y??p.y+1.6)-(p.y+1.55),d),-.42,.3);
+        return {yaw:Math.atan2(t.x-p.x,t.z-p.z),look:{x:t.x,z:t.z,pitch}};
+      }
+      function waveArm(a,dt){
+        const d=a.mesh.userData,j=d.bag?0:1,arm=d.arms[j],elbow=d.elbows[j];
+        if(!(a.wave>0)){
+          if(a.waveRest){arm.rotation.z=a.waveRest[0];elbow.rotation.z=a.waveRest[1];a.waveRest=null;}
+          return;
+        }
+        if(!a.waveRest)a.waveRest=[arm.rotation.z,elbow.rotation.z];
+        a.wave=Math.max(0,a.wave-dt);
+        const s=j?1:-1,e=limit(Math.min((WAVE_SECONDS-a.wave)*4,a.wave*4),0,1);
+        arm.rotation.x*=1-e;
+        arm.rotation.z=a.waveRest[0]+s*2.45*e;
+        elbow.rotation.x=elbow.rotation.x*(1-e)-.3*e;
+        elbow.rotation.z=a.waveRest[1]+s*.5*Math.sin(performance.now()*.011)*e;
+        if(a.wave===0)waveArm(a,0);
       }
       // A short predictive pass distinguishes crossing traffic from someone
       // walking ahead. A pass side remains stable while two walkers are close.
@@ -3781,7 +3805,13 @@
               yaw=Math.atan2(look.x-p.x,look.z-p.z);
             }
           }
+          const pose=chatPose(a);
+          if(pose){
+            x=p.x;z=p.z;speed=0;look=pose.look;yaw=pose.yaw;
+            if(leader)leader.wait=Math.max(leader.wait||0,.4);else a.wait=Math.max(a.wait||0,.4);
+          }
           walkTo(a,x,z,speed,dt,walkingNPCs,walls,{look,yaw});
+          waveArm(a,dt);
           mesh.visible=(player.floorY>FLOOR_B1_Y+1.25||!state.started?p.y>=0:p.y<0)||Math.abs(player.floorY-p.y)<5.5;
           if(inHall()&&mesh.visible&&p.y===0){
             // 讓告示前的閱讀區保持淨空，保留通道上走動的其他旅客。
@@ -4762,6 +4792,7 @@
         marker.scale.set(0.62, 0.62, 1); marker.renderOrder = 10; marker.visible = false;
         scene.add(marker);
 
+        let relaxing = null, lastFrame = 0;
         let openedAt = { x: 0, z: 0 }, near = null, current = null, needy = null, needyUntil = 0, nextEventAt = performance.now() + 25000, lastScan = 0;
 
         function blocked() {
@@ -4789,7 +4820,14 @@
         }
         function close() {
           panel.classList.remove("show"); panel.innerHTML = "";
-          if (current && current.agent && !duty) current.agent.wait = Math.min(current.agent.wait || 0, 0.8);
+          if (current && current.agent) {
+            const a = current.agent;
+            a.chat = null;
+            // 幫完忙的旅客揮手道別，其他旅客聊完就繼續走。
+            if (current.thanked) { a.wave = WAVE_SECONDS; a.waveTo = player.pos; current.thanked = false; }
+            if (!duty) a.wait = a.wave > 0 ? 0 : Math.min(a.wait || 0, 0.4);
+          }
+          if (current && current.seated) { current.mesh.userData.talking = false; relaxing = current.mesh; }
           current = null;
         }
         function speakBtn(text) {
@@ -4822,7 +4860,9 @@
         function openChat(c) {
           if (current !== c) openedAt = { x: player.pos.x, z: player.pos.z };
           current = c;
-          if (c.agent && c.agent.wait !== undefined && !duty) c.agent.wait = Math.max(c.agent.wait || 0, 6);
+          // 旅客停下來，轉身面向玩家。
+          if (c.agent) { c.agent.chat = player.pos; c.agent.wave = 0; }
+          if (c.seated) { c.mesh.userData.talking = true; if (relaxing === c.mesh) relaxing = null; }
           if (needy && c.mesh === needy.mesh) return openHelp(c);
           const pool = c.seated ? SEATED : CHATS;
           const line = (c.talks ? "" : greeting()) + (c.seated ? pool[(c.mesh.id + (c.talks || 0)) % pool.length] : CHATS[chatOrder[chatPos++ % CHATS.length]]);
@@ -4846,7 +4886,7 @@
             if (!note.parentNode) panel.insertBefore(note, panel.querySelector(".npc-actions"));
             return;
           }
-          helped++;
+          helped++; c.thanked = true;
           try { localStorage.setItem("station-npc-helped", String(helped)); } catch (e) {}
           try { SoundFX.playSuccess(1); } catch (e) {}
           needy = null; marker.visible = false; nextEventAt = performance.now() + 45000 + Math.random() * 25000;
@@ -4866,6 +4906,15 @@
         }
 
         function frame(now) {
+          const dt = Math.min(.1, (now - (lastFrame || now)) / 1000); lastFrame = now;
+          if (current && current.seated) {
+            const m = current.mesh, eyeY = (player.pos.y ?? 1.7) - (m.position.y + 1.2);
+            faceVisitor(m, player.pos.x, player.pos.z, dt, .9, limit(-Math.atan2(eyeY, Math.max(.4, distance(current))), -.4, .3));
+          } else if (relaxing) {
+            const u = relaxing.userData, f = Math.exp(-4 * dt);
+            u.lookYaw *= f; u.lookPitch *= f;
+            if (Math.abs(u.lookYaw) + Math.abs(u.lookPitch) < .01) { u.lookYaw = u.lookPitch = 0; relaxing = null; }
+          }
           if (needy) {
             if (now > needyUntil || duty) { if (needy.agent && needy.agent.wait !== undefined) needy.agent.wait = 0; needy = null; marker.visible = false; }
             else {
@@ -5358,7 +5407,10 @@
         for(const a of lanes){
           a.mesh.visible=!(duty.ride&&Math.abs(a.p.x-3)<3.2&&a.lane<2);
           if(a.p.x*a.dir>41.35)placeWalker(a,-41.35*a.dir,a.lane,a.dir*Math.PI/2);
-          walkTo(a,a.p.x+a.dir*2.1,a.lane,a.pace,dt,agents,walls);
+          const pose=chatPose(a);
+          if(pose)walkTo(a,a.p.x,a.p.z,0,dt,agents,walls,pose);
+          else walkTo(a,a.p.x+a.dir*2.1,a.lane,a.pace,dt,agents,walls);
+          waveArm(a,dt);
         }
         for(const r of platform.riders){
           const {a,k,dx,out,dir,queue,start}=r,age=t-start;

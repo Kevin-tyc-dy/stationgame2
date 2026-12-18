@@ -8166,12 +8166,15 @@
           }
         }
         // Cabinet reveals and indicator lamps for the locker bank.
+        // 寄物櫃門板跟櫃體一樣放在 closedHall：巡檢模式打開西通道時一起隱藏，不會擋住入口。
+        const lockerFace=stationDetails(closedHall);
         for(let i=0;i<12;i++)for(let j=0;j<4;j++){
           const z=-3.92+i*.71,y=.33+j*.61;
-          add(0x899da6,-41.77,y,z,.06,.584,.683);
-          add(ink,-41.73,y,z+.22,.026,.21,.084);
-          add(0x67e9ab,-41.716,y+.056,z+.22,.011,.033,.057,0,0,0,true);
+          lockerFace.add(0x899da6,-41.77,y,z,.06,.584,.683);
+          lockerFace.add(ink,-41.73,y,z+.22,.026,.21,.084);
+          lockerFace.add(0x67e9ab,-41.716,y+.056,z+.22,.011,.033,.057,0,0,0,true);
         }
+        lockerFace.flush();
         flush();
       }
       function enhancePlatform(world,train){

@@ -162,7 +162,7 @@ window.StationLost=(()=>{
   }
   function inspectionDesk(){
     const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-.29,.29,.17,-.17,.01,5);
-    const studio=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+    const studio=new THREE.WebGLRenderer({antialias:true,alpha:true});
     studio.setSize(812,476,false);
     const canvas=studio.domElement;
     const key=new THREE.DirectionalLight(0xfff9ec,.72);

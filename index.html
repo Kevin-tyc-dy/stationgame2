@@ -802,7 +802,7 @@
       --margin:clamp(24px,7.4vw,164px);font-family:"Noto Sans TC",var(--font-main);overflow-y:auto}
     #title-page[hidden],#title-guide[hidden]{display:none}
     #title-page::before,#title-page::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
-    #title-page::before{background:url("./station-welcome.png") 65% 42% / cover no-repeat}
+    #title-page::before{background:url("./station-welcome.jpg") 65% 42% / cover no-repeat}
     #title-page::after{background:linear-gradient(90deg,#04111ce0,#08172360 36%,transparent 60%),linear-gradient(0deg,#02080ee8,transparent 22%,transparent 81%,#00050a42)}
     #title-page button{font:inherit;color:inherit;background:none;cursor:pointer;border:0;padding:0;transition:background .18s,color .18s}
     #title-page button:focus-visible{outline:3px solid #ffca70;outline-offset:5px}
@@ -864,6 +864,35 @@
   <link rel="stylesheet" href="./patrol.css">
   <link rel="stylesheet" href="./wings.css">
   <link rel="stylesheet" href="./join-game.css">
+  <style>
+    /* iPad／平板順暢模式：毛玻璃模糊會讓 Safari 每一格都重算 3D 畫面後方的模糊，改用原本的半透明底色。 */
+    html.lite *, html.lite *::before, html.lite *::after {
+      -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    }
+    html.lite *::backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  </style>
+  <script>
+    // 自動偵測 iPad、iPhone 與觸控平板，啟用順暢模式。
+    // 也可在網址後加上 ?quality=low（強制順暢模式）或 ?quality=high（原本畫質）。
+    window.STATION_PERF = (() => {
+      let q = "";
+      try { q = (new URLSearchParams(location.search).get("quality") || "").toLowerCase(); } catch (e) {}
+      const ua = navigator.userAgent || "";
+      const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      let coarse = false;
+      try { coarse = matchMedia("(pointer: coarse)").matches; } catch (e) {}
+      const lite = q === "low" ? true : q === "high" ? false : (iOS || coarse);
+      if (lite) document.documentElement.classList.add("lite");
+      return {
+        lite,
+        maxRatio: lite ? 1.5 : 2,   // 最高渲染解析度倍率
+        minRatio: 1,                // 自動降解析度的下限
+        shadowSize: lite ? 1024 : 2048,
+        maxAnisotropy: lite ? 4 : 16,
+        minimapMs: lite ? 50 : 0    // 小地圖重畫間隔
+      };
+    })();
+  </script>
 </head>
 <body>
   <main id="title-page" aria-label="遊戲首頁">
@@ -1435,6 +1464,10 @@
 
       const FLOOR_2_Y = 6.8;
       const FLOOR_B1_Y = -6.4;
+      // 每一格都會更新的 HUD 文字：內容沒變就不改寫，避免 Safari 重新排版。
+      function setText(el, value) { if (el && el.textContent !== value) el.textContent = value; }
+      function setHTML(el, value) { if (el && el.innerHTML !== value) el.innerHTML = value; }
+      function setTransform(el, value) { if (el && el.style.transform !== value) el.style.transform = value; }
       function floorToY(f) { return f === 2 ? FLOOR_2_Y : f === -1 ? FLOOR_B1_Y : 0; }
       function floorCode(f) { return f === 2 ? "2F" : f === -1 ? "B1" : "1F"; }
 
@@ -2223,11 +2256,45 @@
       scene.fog = new THREE.Fog(0xe4edf4, 58, 138);
 
       const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 180);
-      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      const PERF = window.STATION_PERF || { lite: false, maxRatio: 2, minRatio: 1, shadowSize: 2048, maxAnisotropy: 16, minimapMs: 0 };
+      // 拍照會在同一格內讀取畫面，不需要 preserveDrawingBuffer（它在 iPad 上很耗效能）。
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      let renderScale = Math.min(window.devicePixelRatio || 1, PERF.maxRatio);
+      let renderScaleCeiling = renderScale;
+      renderer.setPixelRatio(renderScale);
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = PERF.lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+      // 會投射陰影的柱子、櫃檯、座椅與告示都是固定的，陰影只在需要時重算，不必每一格重畫。
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+      const maxAnisotropy = renderer.capabilities.getMaxAnisotropy.bind(renderer.capabilities);
+      renderer.capabilities.getMaxAnisotropy = () => Math.min(PERF.maxAnisotropy, maxAnisotropy());
+      function refreshShadows() { renderer.shadowMap.needsUpdate = true; }
+
+      // 依實際每秒格數自動調整解析度：太卡就降一點，順了再慢慢回升，但不回到曾經卡頓的解析度。
+      const perfMeter = { frames: 0, time: 0, last: 0, good: 0 };
+      function perfTick(now) {
+        const gap = now - perfMeter.last;
+        perfMeter.last = now;
+        if (gap > 250 || document.hidden) { perfMeter.frames = 0; perfMeter.time = 0; return; }
+        perfMeter.frames++; perfMeter.time += gap;
+        if (perfMeter.time < 2000) return;
+        const fps = perfMeter.frames * 1000 / perfMeter.time;
+        perfMeter.frames = 0; perfMeter.time = 0;
+        let next = renderScale;
+        if (fps < 45 && renderScale > PERF.minRatio) {
+          renderScaleCeiling = Math.max(PERF.minRatio, renderScale - 0.05);
+          next = Math.max(PERF.minRatio, renderScale - 0.2);
+          perfMeter.good = 0;
+        } else if (fps > 57 && renderScale + 0.1 <= renderScaleCeiling) {
+          if (++perfMeter.good >= 3) { next = renderScale + 0.1; perfMeter.good = 0; }
+        } else perfMeter.good = 0;
+        if (next !== renderScale) {
+          renderScale = Math.round(next * 100) / 100;
+          renderer.setPixelRatio(renderScale);
+        }
+      }
       container.appendChild(renderer.domElement);
 
       const hemiLight = new THREE.HemisphereLight(0xf8fbff, 0x94a3b8, 1.04);
@@ -2235,7 +2302,7 @@
       const dirLight = new THREE.DirectionalLight(0xfff7e8, 0.68);
       dirLight.position.set(18, 44, 16);
       dirLight.castShadow = true;
-      dirLight.shadow.mapSize.width = 2048; dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.mapSize.width = PERF.shadowSize; dirLight.shadow.mapSize.height = PERF.shadowSize;
       dirLight.shadow.camera.near = 5; dirLight.shadow.camera.far = 130;
       dirLight.shadow.camera.left = -52; dirLight.shadow.camera.right = 52;
       dirLight.shadow.camera.top = 45; dirLight.shadow.camera.bottom = -45;
@@ -2294,7 +2361,9 @@
         hemiLight.intensity = p.hemiInt * .91;
         dirLight.color.setHex(p.dirColor);
         dirLight.intensity = p.dirInt * .68;
-        nightLights.forEach((l) => (l.intensity = p.nightInt));
+        // 白天關掉的吊燈仍會讓每個像素多算 7 盞燈，關燈時直接隱藏。
+        nightLights.forEach((l) => { l.intensity = p.nightInt; l.visible = p.nightInt > 0; });
+        refreshShadows();
         nightBulbs.forEach((b) => (b.visible = tod === "night"));
         const hudTodBtn = document.getElementById("btn-cycle-tod");
         if (hudTodBtn) hudTodBtn.textContent = p.label;
@@ -3093,7 +3162,7 @@
         rim.position.set(-2,1,-3);
         scene.add(light,rim,new THREE.HemisphereLight(0xfff9f2,0xb9cfe0,.56));
         const update=batchPeople(scene,[actor],lens);
-        const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+        const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
         renderer.setSize(352,352,false);
         const canvas=renderer.domElement;
         const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -5292,17 +5361,19 @@
         lostScene.show(duty.step===4,school.collected);
         refresh();
         const action=duty.radioView?"廣播已送出":title;
-        HUD.compassArrow.style.transform="rotate("+(player.yaw-Math.atan2(player.pos.x-x,player.pos.z-z))+"rad)";
-        HUD.compassText.textContent=action+" · "+(duty.radioView?"前往旅客身邊":dist>2.55?Math.ceil(dist)+" m":school.guided?"已抵達":state.mode==="touch"?"按互動":"按 E");
+        setTransform(HUD.compassArrow,"rotate("+(player.yaw-Math.atan2(player.pos.x-x,player.pos.z-z))+"rad)");
+        let caption=action+" · "+(duty.radioView?"前往旅客身邊":dist>2.55?Math.ceil(dist)+" m":school.guided?"已抵達":state.mode==="touch"?"按互動":"按 E");
         if(school.looking){
           const area=nearestSearchZone();
-          HUD.compassText.textContent=area?area+" 號柱　·　"+(state.mode==="fps"?"按 E 檢查":"點選字母檢查皮夾"):"選擇柱號，或走近長椅";
-        }else if(school.reviewing)HUD.compassText.textContent="失物比對　·　繼續任務";
-        HUD.floorTag.textContent=school.stop||"臺北";
-        HUD.levelTag.textContent=waiting?["待廣播","旅客服務","查詢班次",school.route.train+" 候車"][duty.step]:school.route.train+"  "+status;
-        if(duty.step===4)HUD.levelTag.textContent="失物協尋";
-        if(duty.step===5)HUD.levelTag.textContent="站務交班";
-        HUD.timerText.textContent=formatTime(state.timeElapsed);
+          caption=area?area+" 號柱　·　"+(state.mode==="fps"?"按 E 檢查":"點選字母檢查皮夾"):"選擇柱號，或走近長椅";
+        }else if(school.reviewing)caption="失物比對　·　繼續任務";
+        setText(HUD.compassText,caption);
+        setText(HUD.floorTag,school.stop||"臺北");
+        let tag=waiting?["待廣播","旅客服務","查詢班次",school.route.train+" 候車"][duty.step]:school.route.train+"  "+status;
+        if(duty.step===4)tag="失物協尋";
+        if(duty.step===5)tag="站務交班";
+        setText(HUD.levelTag,tag);
+        setText(HUD.timerText,formatTime(state.timeElapsed));
       }
       document.getElementById("start-duty").onclick=()=>{showTitle();school.patrol()};
       document.getElementById("shift-end").onclick=showTitle;
@@ -7002,16 +7073,16 @@
           if(wings.active)return wings.guide();
           const m=state.activeMissions[patrolIndex],sp=m.spot;
           const dx=sp.sx-player.pos.x,dz=sp.sz-player.pos.z;
-          HUD.compassArrow.style.transform="rotate("+(player.yaw-Math.atan2(-dx,-dz))+"rad)";
-          HUD.compassText.textContent=m.certified?"已蓋章　·　"+sp.locationName:
-            (patrolIndex+1)+"　"+sp.locationName+(state.mode==="easy"?"":state.currentFloor===1?"　"+Math.ceil(Math.hypot(dx,dz))+" m":"　回到 1F");
+          setTransform(HUD.compassArrow,"rotate("+(player.yaw-Math.atan2(-dx,-dz))+"rad)");
+          setText(HUD.compassText,m.certified?"已蓋章　·　"+sp.locationName:
+            (patrolIndex+1)+"　"+sp.locationName+(state.mode==="easy"?"":state.currentFloor===1?"　"+Math.ceil(Math.hypot(dx,dz))+" m":"　回到 1F"));
           return;
         }
         if (returning && !state.levelEnded) {
           const dx = 10-player.pos.x, dz = 31-player.pos.z;
           const distance = Math.hypot(dx,dz);
-          HUD.compassArrow.style.transform = "rotate(" + (player.yaw-Math.atan2(-dx,-dz)) + "rad)";
-          HUD.compassText.textContent = "1F 南二門・靠近服務台交班　"+Math.ceil(distance)+" m";
+          setTransform(HUD.compassArrow, "rotate(" + (player.yaw-Math.atan2(-dx,-dz)) + "rad)");
+          setText(HUD.compassText, "1F 南二門・靠近服務台交班　"+Math.ceil(distance)+" m");
           if (!state.modalOpen && state.currentFloor === 1 && distance < 3.5) {
             returning = false;
             finishLevel(true);
@@ -7027,8 +7098,8 @@
           if (d < minDist) { minDist = d; nearest = m; }
         }
         if (!nearest) {
-          HUD.compassArrow.textContent = "★"; HUD.compassArrow.style.transform = "rotate(0deg)";
-          HUD.compassText.textContent = "全區告示皆已完成檢修！";
+          setText(HUD.compassArrow, "★"); setTransform(HUD.compassArrow, "rotate(0deg)");
+          setText(HUD.compassText, "全區告示皆已完成檢修！");
           return;
         }
         const rawDist = Math.hypot(nearest.spot.sx - player.pos.x, nearest.spot.sz - player.pos.z);
@@ -7038,9 +7109,9 @@
         while (rel < -Math.PI) rel += Math.PI * 2;
         const remTag = shouldShowRemainingCount() && !nearest.isCleanSign ? `・剩${getRemainingTypos(nearest)}字` : "";
         const floorHint = nearest.spot.floor !== state.currentFloor ? `（搭手扶梯至${floorCode(nearest.spot.floor)}）` : `（${Math.round(rawDist)}m）`;
-        HUD.compassArrow.textContent = "▲";
-        HUD.compassArrow.style.transform = `rotate(${(-rel * 180) / Math.PI}deg)`;
-        HUD.compassText.textContent = `最近：${nearest.spot.zone}・${nearest.spot.locationName}${remTag}${floorHint}`;
+        setText(HUD.compassArrow, "▲");
+        setTransform(HUD.compassArrow, `rotate(${(-rel * 180) / Math.PI}deg)`);
+        setText(HUD.compassText, `最近：${nearest.spot.zone}・${nearest.spot.locationName}${remTag}${floorHint}`);
       }
 
       function drawMinimap(elapsed) {
@@ -7166,17 +7237,17 @@
           }
           HUD.reticleBox.classList.add("locked");
           HUD.focusReadout.classList.add("visible");
-          HUD.focusReadout.innerHTML = state.mode === "touch"
+          setHTML(HUD.focusReadout, state.mode === "touch"
             ? `對焦中：<span class="focus-char">${char}</span>（按拍照鈕或點字）`
-            : `對焦中：<span class="focus-char">${char}</span>（左鍵拍照）`;
-          HUD.vfDist.textContent = `距離 ${hit.distance.toFixed(1)} m`;
+            : `對焦中：<span class="focus-char">${char}</span>（左鍵拍照）`);
+          setText(HUD.vfDist, `距離 ${hit.distance.toFixed(1)} m`);
           ledMat.color.setHex(0x4ade80);
           if (HUD.touchShutterBtn) HUD.touchShutterBtn.classList.toggle("ready", state.mode === "touch");
           renderer.domElement.style.cursor = "pointer";
         } else {
           state.hoveredTile = null; state.lastBeepTileId = null; focusFrameGroup.visible = false;
           HUD.reticleBox.classList.remove("locked"); HUD.focusReadout.classList.remove("visible");
-          HUD.vfDist.textContent = "距離 -- m"; ledMat.color.setHex(0xf59e0b);
+          setText(HUD.vfDist, "距離 -- m"); ledMat.color.setHex(0xf59e0b);
           if (HUD.touchShutterBtn) HUD.touchShutterBtn.classList.remove("ready");
           renderer.domElement.style.cursor = state.mode === "easy" ? "grab" : "default";
         }
@@ -7185,6 +7256,7 @@
 
       const clock = new THREE.Clock();
       let lastWallNow = performance.now();
+      let lastMinimapMs = 0, lastShadowMs = 0, lastShadowKey = "";
 
       function animate() {
         requestAnimationFrame(animate);
@@ -7230,6 +7302,7 @@
           camera.position.set(Math.sin(a) * 14, 5.5, Math.cos(a) * 11);
           camera.lookAt(0, 3.2, -6);
           handheldCamera.visible = false;
+          perfTick(nowMs);
           renderer.render(scene, camera);
           return;
         }
@@ -7245,7 +7318,7 @@
           if (state.shutterCooldown > 0) {
             state.shutterCooldown = Math.max(0, state.shutterCooldown - wallDt);
             if (state.shutterCooldown > 0) {
-              HUD.cooldownPill.textContent = `🔒 誤拍冷卻 ${state.shutterCooldown.toFixed(1)}s｜請先讀完句子再拍`;
+              setText(HUD.cooldownPill, `🔒 誤拍冷卻 ${state.shutterCooldown.toFixed(1)}s｜請先讀完句子再拍`);
             } else {
               HUD.cooldownPill.classList.remove("show");
               HUD.reticleBox.classList.remove("cooldown");
@@ -7256,7 +7329,7 @@
           if (!state.timerPaused) {
             state.timeRemaining = Math.max(0, state.timeRemaining - wallDt);
             state.timeElapsed += wallDt;
-            HUD.timerText.textContent = formatTime(state.timeRemaining);
+            setText(HUD.timerText, formatTime(state.timeRemaining));
             const isLow = state.timeRemaining <= 30;
             HUD.timerPill.classList.toggle("warning", isLow);
             if (isLow && state.timeRemaining > 0) {
@@ -7272,7 +7345,7 @@
               if (state.urgentTimer <= 0 || !um || isMissionDone(um)) {
                 clearUrgentMission();
               } else {
-                HUD.urgentPill.textContent = `⚡ 雙倍積分任務 (${Math.ceil(state.urgentTimer)}s)\n${um.spot.zone}・${um.spot.locationName}`;
+                setText(HUD.urgentPill, `⚡ 雙倍積分任務 (${Math.ceil(state.urgentTimer)}s)\n${um.spot.zone}・${um.spot.locationName}`);
               }
             } else {
               state.urgentCooldown -= wallDt;
@@ -7385,6 +7458,7 @@
           if(duty.ride)watchBoarding();
           camera.updateMatrixWorld(true);
           if(school.looking)showObjects();
+          perfTick(nowMs);
           renderer.render(platform.world,camera);
           return;
         }
@@ -7394,7 +7468,11 @@
         }
         else updateRaycaster();
         updateCompass();
-        drawMinimap(elapsed);
+        if (nowMs - lastMinimapMs >= PERF.minimapMs) { lastMinimapMs = nowMs; drawMinimap(elapsed); }
+        // 樓層或模式改變時，以及每隔幾秒，補算一次固定物件的陰影。
+        const shadowKey = state.currentFloor + "|" + inHall() + "|" + state.levelEnded;
+        if (shadowKey !== lastShadowKey || nowMs - lastShadowMs > 3000) { lastShadowKey = shadowKey; lastShadowMs = nowMs; refreshShadows(); }
+        perfTick(nowMs);
         renderer.render(scene, camera);
       }
 

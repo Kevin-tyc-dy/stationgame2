@@ -48,7 +48,7 @@ $assets = @{
         'classroom.js','school.js','practice.js','journal.js','lost.js','patrol.js',
         'patrol-bank.js','wings.js','three.min.js','qrcode.js','join-game.js'
     )
-    'image/png' = @('station-welcome.png')
+    'image/jpeg' = @('station-welcome.jpg')
 }
 $files = @{}
 foreach ($type in $assets.Keys) {

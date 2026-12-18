@@ -36,7 +36,7 @@ def load_static_files():
         "/": ("index.html", "text/html; charset=utf-8"),
         "/index.html": ("index.html", "text/html; charset=utf-8"),
         "/three.min.js": ("three.min.js", "application/javascript; charset=utf-8"),
-        "/station-welcome.png": ("station-welcome.png", "image/png"),
+        "/station-welcome.jpg": ("station-welcome.jpg", "image/jpeg"),
         "/qrcode.js": ("qrcode.js", "application/javascript; charset=utf-8"),
         "/join-game.js": ("join-game.js", "application/javascript; charset=utf-8"),
         "/join-game.css": ("join-game.css", "text/css; charset=utf-8"),

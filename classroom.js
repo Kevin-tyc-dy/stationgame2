@@ -66,6 +66,8 @@ const stationPbkdf2=(()=>{
   return out.slice(0,bits/8);
  };
 })();
+// 請瀏覽器把這個網站的資料列為持久儲存，降低空間不足時被自動清除的機會。失敗不影響遊戲。
+try{const asked=navigator.storage?.persist?.();if(asked&&asked.catch)asked.catch(()=>{})}catch{}
 window.createClassroom=function({levels,stations,hasSound}){
  const bank=window.StationPractice, esc=window.StationJournal.escape;
  const root=document.createElement("dialog");
@@ -278,11 +280,23 @@ window.createClassroom=function({levels,stations,hasSound}){
  function exit(){
    signed=false;data=[];selected=null;root.close();root.replaceChildren();stage="";
  }
+ // 超過 14 天沒有匯出成績 CSV，而且有之後的新紀錄時，在教師工作區上方提醒。
+ const exportKey="tpe_last_csv_export", REMIND_DAYS=14;
+ function backupNote(){
+   if(!signed||!data.length)return "";
+   let last=null;try{last=localStorage.getItem(exportKey)}catch{}
+   const when=r=>Date.parse(r.started||r.date)||0;
+   const since=last?Date.parse(last)||0:Math.min(...data.map(when));
+   const fresh=data.filter(r=>when(r)>(last?since:0)).length;
+   const days=Math.floor((Date.now()-since)/864e5);
+   if(!fresh||days<REMIND_DAYS)return "";
+   return '<p class="backup-note" role="status">'+(last?"已經 "+days+" 天沒有匯出成績 CSV":"還沒有匯出過成績 CSV")+"，有 "+fresh+" 筆紀錄只存在這臺裝置。建議到「值勤紀錄」按「成績 CSV」匯出備份。</p>";
+ }
  function page(name,title,body,foot="",tab=name){
    stage=name;
    const tabs=signed?'<nav>'+[["records","值勤紀錄"],["mistakes","錯題追蹤"],["classes","班級名冊"],["bank","分級題庫"],["settings","教學設定"]].map(([cmd,text])=>button(cmd,text,tab===cmd?"current":"")).join("")+'</nav>':"";
    root.className=signed?"desk":"gate";
-   root.innerHTML='<header><div><small>臺北車站　/　'+(name==="login"?"學生報到":"教師工作區")+'</small><h2 tabindex="-1" id="class-heading">'+title+'</h2></div>'+button("close",signed?"鎖定並離開":"返回首頁","leave")+'</header>'+tabs+'<section>'+body+warning()+'</section>'+(foot?'<footer>'+foot+'</footer>':"");
+   root.innerHTML='<header><div><small>臺北車站　/　'+(name==="login"?"學生報到":"教師工作區")+'</small><h2 tabindex="-1" id="class-heading">'+title+'</h2></div>'+button("close",signed?"鎖定並離開":"返回首頁","leave")+'</header>'+backupNote()+tabs+'<section>'+body+warning()+'</section>'+(foot?'<footer>'+foot+'</footer>':"");
    if(!root.open)root.showModal();
    root.scrollTop=0;$("#class-heading").focus({preventScroll:true});
  }
@@ -463,6 +477,8 @@ window.createClassroom=function({levels,stations,hasSound}){
    };
    const url=URL.createObjectURL(new Blob(["\ufeff",table.map(row=>row.map(quote).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
    const a=document.createElement("a");a.href=url;a.download="小小站務員-"+(bad?"錯題":"成績")+"-"+new Date().toLocaleDateString("sv-SE")+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+   try{localStorage.setItem(exportKey,new Date().toISOString())}catch{}
+   root.querySelector(".backup-note")?.remove();
  }
  let source, bankGrade=0, bankStation=0;
  function audit(q){

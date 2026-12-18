@@ -89,3 +89,4 @@
 #school .listening-mark{display:grid;place-items:center;border-radius:50%;width:94px;aspect-ratio:1;background:#194b5d;flex:none}
 #school .listening-mark svg{width:72%;stroke:#ffd387;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:600px){#school .listening-mark{width:58px}}
+#classroom .backup-note{margin:0;padding:10px 22px;background:#fff4d6;color:#7a4b00;font-weight:bold;border-bottom:1px solid #f0d58a}

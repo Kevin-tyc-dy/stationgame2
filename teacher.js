@@ -100,13 +100,25 @@
     for(let r=0;r<size;r++)for(let c=0;c<size;c++)if(code.isDark(r,c))ctx.fillRect((c+4)*scale,(r+4)*scale,scale,scale);
     return size;
   }
-  const gameBase=()=>new URL(location.protocol==="file:"?"./index.html":"./",location.href).href;
+  // 教師電腦用 127.0.0.1 開啟教室分享時，連結要換成學生連得到的區網位址。
+  const onlyHere=()=>/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/i.test(location.hostname);
+  async function gameBase(){
+    const base=new URL(location.protocol==="file:"?"./index.html":"./",location.href);
+    if(/^https?:$/.test(location.protocol)&&onlyHere()){
+      try{
+        const data=await (await fetch("/api/health",{cache:"no-store"})).json();
+        const ip=Array.isArray(data?.ips)?data.ips.find(x=>/^(10|172|192)\.\d+\.\d+\.\d+$/.test(x)):null;
+        if(ip)base.hostname=ip;
+      }catch{}
+    }
+    return base.href;
+  }
   let lastUrl="";
   $("make-share").onclick=async()=>{
     const set=share.collect({title:$("share-title").value.trim(),duty:$("share-duty").checked,photo:$("share-photo").checked});
     const n=share.counts(set);
     if(!n.duty&&!n.photo)return note("share-note","目前沒有勾選到任何題目。請先出題，或勾選要分享的題目。");
-    const url=gameBase()+"#set="+await share.encode(set);
+    const url=await gameBase()+"#set="+await share.encode(set);
     let size;
     try{size=drawQR($("qr"),url,8)}catch{
       $("share-out").hidden=true;
@@ -116,8 +128,10 @@
     const parts=[];if(n.duty)parts.push("教師題 "+n.duty+" 題");if(n.photo)parts.push("拍照挑戰題 "+n.photo+" 題");
     let msg="已產生："+parts.join("、")+"。";
     if(size>105)msg+="這個 QR code 很密，請按「全螢幕投影」再掃；掃不到時，可以把兩種題目分開各產生一次。";
+    const local=location.protocol==="file:"||onlyHere()&&/\/\/(localhost|127\.|\[::1\])/i.test(url);
     if(location.protocol==="file:")msg+="現在是從電腦檔案開啟，學生的平板打不開這種連結。請改用網址版或教室分享版的老師頁。";
-    note("share-note",msg,size<=105&&location.protocol!=="file:");
+    else if(local)msg+="這個連結只能在這臺電腦開啟，學生的平板打不開。請用「啟動教室分享」開啟老師頁再產生。";
+    note("share-note",msg,size<=105&&!local);
   };
   $("copy-url").onclick=async()=>{
     try{await navigator.clipboard.writeText(lastUrl);note("share-note","連結已複製。",true)}

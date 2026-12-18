@@ -80,7 +80,7 @@
   function health(data){
     const u=page();
     if(!isWeb(u)||!localOnly(u)||!["/","/index.html"].includes(u.pathname))return;
-    if(data?.ok!==true||data.lanBattle!==true||!Array.isArray(data.ips))return;
+    if(data?.ok!==true||(data.lanBattle!==true&&data.share!==true)||!Array.isArray(data.ips))return;
     candidates=Array.from(new Set(data.ips.filter(usableIP)));
     if(!candidates.length)return;
     const previous=networks.value;

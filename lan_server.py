@@ -735,7 +735,10 @@ async def handle_connection(reader: asyncio.StreamReader, writer: asyncio.Stream
 
         # 2) HTTP API（區網健康檢查 & 房間狀態總覽）
         if SHARE and method == "GET" and path == "/api/health":
-            await send_http_response(writer, "200 OK", "application/json", b'{"ok":true,"lanBattle":false}', ["Cache-Control: no-store"])
+            # 教師電腦用 127.0.0.1 開啟時，首頁和老師頁靠這裡的區網位址產生學生用的 QR Code。
+            payload = json.dumps({"ok": True, "lanBattle": False, "share": True,
+                                  "ips": [SHARE_IP] if SHARE_IP else []}).encode("utf-8")
+            await send_http_response(writer, "200 OK", "application/json", payload, ["Cache-Control: no-store"])
             return
 
         if method == "GET" and path == "/api/health":
@@ -804,8 +807,12 @@ def classroom_ip():
     return ips[0]
 
 
+SHARE_IP = ""
+
+
 async def share_game(ip, launch=True):
     import webbrowser
+    global SHARE_IP
     if not 1 <= PORT <= 65535:
         raise OSError("PORT 必須為 1 到 65535。")
     for port in range(PORT, min(65536, PORT + 11)):
@@ -815,17 +822,34 @@ async def share_game(ip, launch=True):
         except OSError:
             if port == min(65535, PORT + 10):
                 raise
+    port = server.sockets[0].getsockname()[1]
+    url = f"http://{ip}:{port}/"
+    # 教師電腦改開 127.0.0.1：瀏覽器把它當成安全連線，教師專區可直接使用原生加密。
+    # 學生仍用區網網址，終端機和 QR Code 都顯示區網 IP。
+    local_server, local_url = None, url
+    if not ip.startswith("127."):
+        SHARE_IP = ip
+        try:
+            local_server = await asyncio.start_server(handle_connection, "127.0.0.1", port, backlog=32)
+            local_url = f"http://127.0.0.1:{port}/"
+        except OSError:
+            local_server = None
     async with server:
-        url = f"http://{ip}:{server.sockets[0].getsockname()[1]}/"
         print(f"小小站務員　教室分享\n遊戲首頁  {url}", flush=True)
+        if local_server:
+            print(f"教師電腦  {local_url}（老師頁：{local_url}teacher.html）", flush=True)
         print("請讓學生連上教室網路，點首頁「掃碼遊玩」放大 QR Code。")
         print("本視窗需保持開啟。按 Ctrl+C 或關閉視窗停止分享。", flush=True)
         if launch:
             try:
-                webbrowser.open(url)
+                webbrowser.open(local_url)
             except (webbrowser.Error, OSError):
                 print("請在瀏覽器開啟上方網址。")
-        await server.serve_forever()
+        if local_server:
+            async with local_server:
+                await asyncio.gather(server.serve_forever(), local_server.serve_forever())
+        else:
+            await server.serve_forever()
 
 
 async def main():

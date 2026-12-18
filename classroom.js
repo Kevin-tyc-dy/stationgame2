@@ -1,5 +1,71 @@
 "use strict";
 // 教師專區。每一次報到用獨立的紀錄編號，同一輪的重試更新同一筆。
+// 教室分享用 http://區網IP 開啟時不是安全連線，瀏覽器不提供 crypto.subtle。
+// 這時改用下面的純 JavaScript PBKDF2-HMAC-SHA256，參數和輸出與原生版相同。
+const stationPbkdf2=(()=>{
+ const K=new Int32Array([
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+ const IV=new Int32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+ const w=new Int32Array(64);
+ // 處理一個 64 位元組的區塊（16 個大端序 32 位元字），結果寫回 h。
+ function compress(h,block){
+  for(let i=0;i<16;i++)w[i]=block[i];
+  for(let i=16;i<64;i++){
+   const x=w[i-15],y=w[i-2];
+   const s0=(x>>>7|x<<25)^(x>>>18|x<<14)^(x>>>3), s1=(y>>>17|y<<15)^(y>>>19|y<<13)^(y>>>10);
+   w[i]=(w[i-16]+s0+w[i-7]+s1)|0;
+  }
+  let a=h[0],b=h[1],c=h[2],d=h[3],e=h[4],f=h[5],g=h[6],k=h[7];
+  for(let i=0;i<64;i++){
+   const S1=(e>>>6|e<<26)^(e>>>11|e<<21)^(e>>>25|e<<7), t1=(k+S1+((e&f)^(~e&g))+K[i]+w[i])|0;
+   const S0=(a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10), t2=(S0+((a&b)^(a&c)^(b&c)))|0;
+   k=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0;
+  }
+  h[0]=h[0]+a|0;h[1]=h[1]+b|0;h[2]=h[2]+c|0;h[3]=h[3]+d|0;h[4]=h[4]+e|0;h[5]=h[5]+f|0;h[6]=h[6]+g|0;h[7]=h[7]+k|0;
+ }
+ // 從 start 狀態接著雜湊 data；prefix 是先前已處理的位元組數，用來計算總長度。
+ function hash(start,data,prefix=0){
+  const h=start.slice(), total=prefix+data.length, len=(data.length+9+63)&~63, buf=new Uint8Array(len);
+  buf.set(data);buf[data.length]=0x80;
+  const bits=total*8, view=new DataView(buf.buffer);
+  view.setUint32(len-8,Math.floor(bits/0x100000000));view.setUint32(len-4,bits>>>0);
+  const block=new Int32Array(16);
+  for(let o=0;o<len;o+=64){for(let i=0;i<16;i++)block[i]=view.getInt32(o+i*4);compress(h,block)}
+  return h;
+ }
+ const toBytes=words=>{const out=new Uint8Array(words.length*4),v=new DataView(out.buffer);words.forEach((x,i)=>v.setInt32(i*4,x));return out};
+ const toWords=bytes=>{const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),out=new Int32Array(bytes.length/4);for(let i=0;i<out.length;i++)out[i]=v.getInt32(i*4);return out};
+ // 回傳 Uint8Array（bits/8 位元組）。每算一段就讓出一次，畫面才能顯示「驗證中…」。
+ return async function pbkdf2(password,salt,iterations,bits){
+  let key=password.length>64?toBytes(hash(IV,password)):password;
+  const pad=new Uint8Array(64);pad.set(key);
+  const inner=IV.slice(),outer=IV.slice();
+  compress(inner,toWords(pad.map(x=>x^0x36)));compress(outer,toWords(pad.map(x=>x^0x5c)));
+  const blocks=Math.ceil(bits/256), out=new Uint8Array(blocks*32);
+  const msg=new Int32Array(16);msg[8]=0x80000000|0;msg[15]=(64+32)*8;
+  const st=new Int32Array(8);
+  for(let n=1;n<=blocks;n++){
+   const first=new Uint8Array(salt.length+4);first.set(salt);new DataView(first.buffer).setUint32(salt.length,n);
+   msg.set(hash(inner,first,64));st.set(outer);compress(st,msg);
+   const u=st.slice(),t=st.slice();
+   for(let i=1;i<iterations;i++){
+    msg.set(u);st.set(inner);compress(st,msg);
+    msg.set(st);st.set(outer);compress(st,msg);
+    for(let j=0;j<8;j++){u[j]=st[j];t[j]^=st[j]}
+    if(i%10000===0)await new Promise(r=>setTimeout(r,0));
+   }
+   out.set(toBytes(t),(n-1)*32);
+  }
+  return out.slice(0,bits/8);
+ };
+})();
 window.createClassroom=function({levels,stations,hasSound}){
  const bank=window.StationPractice, esc=window.StationJournal.escape;
  const root=document.createElement("dialog");
@@ -129,9 +195,20 @@ window.createClassroom=function({levels,stations,hasSound}){
  const pin=(id,label)=>textField(id,label,"","inputmode=numeric type=password maxlength=8");
  async function digest(value,salt){
    const enc=new TextEncoder();
+   if(!globalThis.crypto?.subtle){
+     const hash=await stationPbkdf2(enc.encode(value),enc.encode(salt),120000,256);
+     return Array.from(hash).join(".");
+   }
    const base=await crypto.subtle.importKey("raw",enc.encode(value),"PBKDF2",false,["deriveBits"]);
    const hash=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:120000,hash:"SHA-256"},base,256);
    return Array.from(new Uint8Array(hash)).join(".");
+ }
+ // 計算教師碼時停用按鈕並顯示「驗證中…」，算完再恢復。
+ async function verifying(cmd,work){
+   const b=root.querySelector('[data-cmd="'+cmd+'"]'),text=b?.textContent;
+   if(b){b.disabled=true;b.textContent="驗證中…"}
+   await new Promise(r=>setTimeout(r,30));
+   try{return await work()}finally{if(b&&b.isConnected){b.disabled=false;b.textContent=text}}
  }
  function teacher(){
    signed=false;settings=config();filter={};activeClass=-1;
@@ -143,7 +220,7 @@ window.createClassroom=function({levels,stations,hasSound}){
    const secret=$("#pin").value, lock=read(lockKey);
    if(!/^\d{4,8}$/.test(secret))return message("教師碼請用 4～8 位數字。");
    if(!lock&&secret!==$("#confirm")?.value)return message("兩次輸入不同。");
-   const salt=lock?.salt||key(),hash=await digest(secret,salt);
+   const salt=lock?.salt||key(),hash=await verifying("unlock",()=>digest(secret,salt));
    if(stage!=="gate")return;
    if(lock&&hash!==lock.hash)return message("教師碼不正確。");
    const items=await records();if(stage!=="gate")return;
@@ -165,7 +242,7 @@ window.createClassroom=function({levels,stations,hasSound}){
    const secret=$("#new-pin").value;
    if(secret||$("#confirm").value){
      if(!/^\d{4,8}$/.test(secret)||secret!==$("#confirm").value)return message("新教師碼請輸入相同的 4～8 位數字。");
-     const salt=key(),hash=await digest(secret,salt);
+     const salt=key(),hash=await verifying("apply",()=>digest(secret,salt));
      if(stage!=="settings")return;
      localStorage.setItem(lockKey,JSON.stringify({salt,hash}));
    }

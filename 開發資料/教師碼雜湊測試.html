@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>教師碼雜湊測試</title>
+<style>body{font:17px/1.6 "Microsoft JhengHei","Noto Sans TC",sans-serif;margin:24px;color:#153444}td,th{border:1px solid #b9cbc6;padding:6px 10px}table{border-collapse:collapse}.ok{color:#0f766e;font-weight:700}.bad{color:#9a3412;font-weight:700}</style>
+</head>
+<body>
+<h1>教師碼雜湊測試</h1>
+<p>比較瀏覽器原生加密和 classroom.js 純 JavaScript 版本的教師碼雜湊。請直接用電腦開啟這個檔案（file://），或用 http://127.0.0.1 開啟；這兩種方式才有原生加密可以比較。</p>
+<p id="env"></p>
+<table><thead><tr><th>教師碼</th><th>salt</th><th>純 JS 用時</th><th>結果</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="sum"></p>
+<script src="../classroom.js"></script>
+<script>
+(async()=>{
+  const enc=new TextEncoder(),rows=document.getElementById("rows");
+  const subtle=globalThis.crypto&&crypto.subtle;
+  document.getElementById("env").textContent="原生加密："+(subtle?"有":"沒有（這個網址不是安全連線，只能測純 JS 版本的速度）");
+  const key=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,"0")).join("");
+  const cases=[["1234",key()],["00000000",key()],["98765",key()],["4321","abc"]];
+  let all=true;
+  for(const [pin,salt] of cases){
+    const t0=performance.now();
+    const pure=Array.from(await stationPbkdf2(enc.encode(pin),enc.encode(salt),120000,256)).join(".");
+    const ms=Math.round(performance.now()-t0);
+    let result="只算了純 JS 版本";
+    if(subtle){
+      const base=await crypto.subtle.importKey("raw",enc.encode(pin),"PBKDF2",false,["deriveBits"]);
+      const native=Array.from(new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:120000,hash:"SHA-256"},base,256))).join(".");
+      result=native===pure?"相同":"不同";all=all&&native===pure;
+    }
+    const tr=document.createElement("tr");
+    [pin,salt,ms+" 毫秒",result].forEach((t,i)=>{const td=document.createElement("td");td.textContent=t;if(i===3)td.className=result==="不同"?"bad":"ok";tr.append(td)});
+    rows.append(tr);
+  }
+  document.getElementById("sum").textContent=subtle?(all?"全部相同。":"有不一樣的結果，請不要使用這一版。"):"";
+})();
+</script>
+</body>
+</html>

@@ -42,11 +42,12 @@ function New-StationResponse([string]$type, [byte[]]$body, [string]$status="200 
 
 # 預先讀入固定檔案，網址不參與檔案路徑的組合。
 $assets = @{
-    'text/html; charset=utf-8' = @('index.html')
-    'text/css; charset=utf-8' = @('classroom.css','school.css','patrol.css','wings.css','join-game.css')
+    'text/html; charset=utf-8' = @('index.html','teacher.html')
+    'text/css; charset=utf-8' = @('classroom.css','school.css','patrol.css','wings.css','join-game.css','teacher.css')
     'application/javascript; charset=utf-8' = @(
         'classroom.js','school.js','practice.js','journal.js','lost.js','patrol.js',
-        'patrol-bank.js','wings.js','three.min.js','qrcode.js','join-game.js'
+        'patrol-bank.js','wings.js','three.min.js','qrcode.js','join-game.js',
+        'station-data.js','teacher-share.js','teacher.js'
     )
     'image/jpeg' = @('station-welcome.jpg')
 }

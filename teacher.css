@@ -1,0 +1,41 @@
+/* 老師頁：沿用教師專區的深藍與琥珀色。 */
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:17px/1.6 "Microsoft JhengHei","Noto Sans TC",sans-serif;color:#153444;background:#e9efec;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding:26px max(20px,4vw) 18px;background:#0f3d4a;color:#fff}
+.top small{opacity:.8}
+.top h1{margin:2px 0 4px;font-size:30px}
+.top p{margin:0;max-width:640px;opacity:.9}
+main{max-width:900px;margin:0 auto;padding:18px max(14px,3vw) 40px;display:grid;gap:18px}
+.card{background:#fff;border-radius:16px;padding:20px 22px;box-shadow:0 6px 20px #0f3d4a1a}
+.card h2{margin:0 0 6px;font-size:22px}
+.card h3{margin:18px 0 6px;font-size:18px}
+.card p{margin:6px 0}
+.fine{font-size:14px;color:#4a6470}
+label{display:block;margin:10px 0;font-weight:700;font-size:15px}
+input:not([type=checkbox]),select,textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;font-weight:400;color:inherit;background:#f6f8f6;border:1px solid #b9cbc6;border-radius:10px}
+textarea{resize:vertical;font-size:14px;word-break:break-all}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 16px}
+.checks{padding-top:8px}
+label.check{display:flex;align-items:center;gap:8px;font-weight:400;margin:8px 0}
+label.check input{width:22px;height:22px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+button,label.button,a.ghost{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 18px;font:700 16px/1.3 inherit;font-family:inherit;color:#0f3d4a;background:#fff;border:2px solid #0f3d4a;border-radius:12px;cursor:pointer;text-decoration:none;margin:0}
+button.main{background:#f2a63b;border-color:#f2a63b;color:#1d2a30}
+a.ghost{color:#fff;border-color:#fff8;background:transparent}
+button:focus-visible,a:focus-visible,label.button:focus-within{outline:3px solid #f2a63b;outline-offset:2px}
+.note{min-height:1.6em;font-weight:700;color:#9a3412}
+.note.good{color:#0f766e}
+.list{margin:0;padding-left:1.6em}
+.list li{padding:10px 0;border-bottom:1px solid #e1e9e6}
+.list li div{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.list li span{flex:1}
+.list li small{display:block;color:#4a6470}
+.list button{min-height:38px;padding:4px 12px;font-size:14px}
+.list .empty{list-style:none;margin-left:-1.6em;color:#4a6470}
+.qr-wrap{display:flex;justify-content:center;margin:14px 0}
+#qr{width:min(320px,80vw);height:auto;image-rendering:pixelated;border-radius:8px;box-shadow:0 2px 10px #0003}
+#qr-full{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0;padding:3vh 3vw;background:#fff;color:#153444}
+#qr-full[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#qr-big{width:min(82vh,92vw);height:auto;image-rendering:pixelated}
+#qr-full p{margin:0;font-size:24px;font-weight:700}

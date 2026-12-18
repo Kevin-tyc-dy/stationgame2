@@ -964,10 +964,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9 9Q9 6.5 12 6.5C16 6.5 16 10 13 12Q12 12.5 12 14M12 17H12.1"/></svg>
             操作說明
           </button>
-          <button id="teacher-hub" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H3zM8 21h8M12 17v4M7 13v-3M12 13V7M17 13V9"/></svg>
-            教師專區
-          </button>
         </nav>
         <button id="join-ticket" type="button" aria-haspopup="dialog" aria-controls="join-dialog" hidden>
           <canvas id="join-small" aria-hidden="true" hidden></canvas>
@@ -1185,7 +1181,6 @@
         </div>
         <div class="start-tools">
           <button class="tool-pill" id="btn-start-tod" type="button" title="切換車站時段光影（晨／午／夜）">☀️ 午後</button>
-          <button class="tool-pill" id="btn-open-custom" type="button" title="開啟離線老師出題工具">📝 老師出題</button>
         </div>
       </div>
 
@@ -1288,78 +1283,6 @@
         <button class="btn-secondary" id="btn-replay" style="display:none;">🔄 隨機新題再玩一次</button>
         <button class="btn-accent" id="btn-next-level" style="display:none;">🚀 挑戰下一關 →</button>
         <button class="btn-primary" id="btn-close-album">返回車站大廳</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Offline Teacher Custom Question Editor Modal -->
-  <div class="modal-backdrop" id="custom-modal">
-    <div class="modal-card" style="max-width: 780px;">
-      <div class="title-badge">📝 離線老師／家長出題工作坊（100% 離線儲存與 JSON 匯入匯出）</div>
-      <h2>自訂班級專屬國語題庫</h2>
-      <p class="subtitle">
-        在句子中用中括號 <code>[錯字]</code> 標記錯別字（可不標代表「完全無錯字的合格看板」），即可把本週課文或考前複習題放進 3D 臺北車站裡遊玩！
-      </p>
-
-      <div class="form-grid">
-        <div class="form-field">
-          <label>告示標題（會顯示在 3D 看板上方）</label>
-          <input type="text" id="cq-title" placeholder="例如：第六課生字・課文公告" />
-        </div>
-        <div class="form-field">
-          <label>看板載體尺寸</label>
-          <select id="cq-size">
-            <option value="large">大型看板</option>
-            <option value="medium" selected>中型立牌</option>
-            <option value="small">小型石柱告示</option>
-            <option value="mini">迷你垃圾桶標語</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="form-field">
-        <label>完整句子（用 [錯字] 標記 1 個錯字，或留白不標記做成「合格無錯字牌」）</label>
-        <input type="text" id="cq-raw" placeholder="例如：期中考將至，大家要專心[置]志複習功課！" />
-      </div>
-
-      <div class="form-grid">
-        <div class="form-field">
-          <label>正確的國字（若為無錯字牌可留空）</label>
-          <input type="text" id="cq-correct" maxlength="2" placeholder="例如：致" />
-        </div>
-        <div class="form-field">
-          <label>4 個選項（以逗號分隔，須包含正確字）</label>
-          <input type="text" id="cq-options" placeholder="例如：致, 置, 志, 治" />
-        </div>
-      </div>
-
-      <div class="form-grid">
-        <div class="form-field">
-          <label>答錯時的小提示</label>
-          <input type="text" id="cq-hint" placeholder="例如：把心志集中在一件事上，不是放置的置喔！" />
-        </div>
-        <div class="form-field">
-          <label>修復後的教學解析</label>
-          <input type="text" id="cq-explain" placeholder="例如：「專心致志」的「致」是盡力、集中之意。" />
-        </div>
-      </div>
-
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-        <button type="button" class="btn-primary" id="btn-cq-add">➕ 新增這題到自訂題庫</button>
-        <button type="button" class="btn-secondary" id="btn-cq-sample">✨ 填入範例</button>
-        <button type="button" class="btn-outline" id="btn-cq-export">💾 匯出 JSON 檔</button>
-        <label class="btn-outline" style="display:inline-flex; align-items:center; cursor:pointer;">
-          📂 匯入 JSON 檔
-          <input type="file" id="cq-import-input" accept=".json" style="display:none;" />
-        </label>
-      </div>
-
-      <div class="section-label">已儲存的自訂題庫（<span id="cq-count">0</span> 題）</div>
-      <div class="custom-list" id="cq-list"></div>
-
-      <div class="modal-footer" style="justify-content: space-between;">
-        <button type="button" class="btn-secondary" id="btn-cq-close">返回首頁</button>
-        <button type="button" class="btn-accent" id="btn-cq-play">🚀 立即用自訂題庫開始巡檢！</button>
       </div>
     </div>
   </div>
@@ -1485,6 +1408,9 @@
   <script src="./lost.js"></script>
   <script src="./journal.js"></script>
   <script src="./practice.js"></script>
+  <script src="./station-data.js"></script>
+  <script src="./teacher-share.js"></script>
+  <script>window.StationShare.applyFromHash();</script>
   <script src="./classroom.js"></script>
   <script src="./patrol-bank.js"></script>
   <script src="./wings.js"></script>
@@ -5976,7 +5902,6 @@
         updateFloorHUD(1, false);
 
         document.getElementById("start-modal").classList.remove("open");
-        document.getElementById("custom-modal").classList.remove("open");
         document.getElementById("album-modal").classList.remove("open");
         document.getElementById("repair-modal").classList.remove("open");
         document.getElementById("lan-modal").classList.remove("open");
@@ -6512,132 +6437,7 @@
         updateCertifyButtonVisibility();
       }
 
-      // =========================================================================
-      // 15. 離線「老師自訂題庫」工作坊
-      // =========================================================================
-      const customModal = document.getElementById("custom-modal");
-      const cqList = document.getElementById("cq-list");
-      const cqCount = document.getElementById("cq-count");
-
-      function renderCustomQuestionList() {
-        const list = safeReadJSON(STORE_KEYS.CUSTOM, []);
-        cqCount.textContent = list.length;
-        cqList.innerHTML = "";
-        if (list.length === 0) {
-          cqList.innerHTML = '<div style="text-align:center;color:#64748b;padding:14px;font-size:13px;">尚無自訂題目。可按「✨ 填入範例」快速體驗，或直接輸入本週課文句子！</div>';
-          return;
-        }
-        list.forEach((item, idx) => {
-          const row = document.createElement("div");
-          row.className = "custom-item-row";
-          const tag = (item.typos || []).length === 0 ? "✅ 無錯字合格牌" : `錯字 ${(item.typos || []).length} 個`;
-          row.innerHTML = `
-            <div><strong>${item.signTitle}</strong>（${(SIZE_TIERS[item.sizeTier] || SIZE_TIERS.medium).label}・${tag}）<br /><span style="color:#475569;">${item.rawText}</span></div>
-            <button type="button" class="del-btn" data-idx="${idx}">刪除</button>
-          `;
-          row.querySelector(".del-btn").addEventListener("click", () => {
-            const cur = safeReadJSON(STORE_KEYS.CUSTOM, []);
-            cur.splice(idx, 1);
-            safeWriteJSON(STORE_KEYS.CUSTOM, cur);
-            renderCustomQuestionList();
-          });
-          cqList.appendChild(row);
-        });
-      }
-
-      document.getElementById("btn-open-custom").addEventListener("click", () => {
-        document.getElementById("start-modal").classList.remove("open");
-        renderCustomQuestionList();
-        customModal.classList.add("open");
-      });
-
-      document.getElementById("btn-cq-close").addEventListener("click", () => {
-        customModal.classList.remove("open");
-        renderStartScreenCards();
-        document.getElementById("start-modal").classList.add("open");
-      });
-
-      document.getElementById("btn-cq-sample").addEventListener("click", () => {
-        document.getElementById("cq-title").value = "第六課生字・課文公告";
-        document.getElementById("cq-size").value = "medium";
-        document.getElementById("cq-raw").value = "期中考將近，大家要專心[置]志複習功課！";
-        document.getElementById("cq-correct").value = "致";
-        document.getElementById("cq-options").value = "致, 置, 志, 治";
-        document.getElementById("cq-hint").value = "💡 小提示：把心志集中在一件事上，不是放置的「置」喔！";
-        document.getElementById("cq-explain").value = "「專心致志」的「致」是盡力、集中之意。";
-      });
-
-      document.getElementById("btn-cq-add").addEventListener("click", () => {
-        const title = document.getElementById("cq-title").value.trim() || "老師自訂公告";
-        const sizeTier = document.getElementById("cq-size").value;
-        const rawText = document.getElementById("cq-raw").value.trim();
-        const correct = document.getElementById("cq-correct").value.trim();
-        const optRaw = document.getElementById("cq-options").value.trim();
-        const hint = document.getElementById("cq-hint").value.trim() || "💡 仔細想想這個詞的正確寫法喔！";
-        const explain = document.getElementById("cq-explain").value.trim() || `正確寫法為「${correct}」。`;
-
-        if (!rawText) { showToast("請先輸入完整句子喔！", "info"); return; }
-
-        const matches = [...rawText.matchAll(/\[([^\]]+)\]/g)];
-        let typos = [];
-        if (matches.length > 0) {
-          if (!correct) { showToast("句子中有標記 [錯字]，請填寫正確的國字！", "info"); return; }
-          let opts = optRaw.split(/[,，、\s]+/).map((s) => s.trim()).filter(Boolean);
-          if (!opts.includes(correct)) opts.unshift(correct);
-          const wrongChar = matches[0][1];
-          if (!opts.includes(wrongChar)) opts.push(wrongChar);
-          while (opts.length < 4) opts.push(["的", "得", "在", "再", "以", "已"][opts.length]);
-          opts = opts.slice(0, 4);
-          // Support single bracket cleanly (if user put multiple brackets, apply same metadata or prompt)
-          typos = matches.map(() => ({ correctChar: correct, options: opts, hint, explanation: explain }));
-        }
-
-        const list = safeReadJSON(STORE_KEYS.CUSTOM, []);
-        list.push({ signTitle: title, sizeTier, rawText, typos });
-        safeWriteJSON(STORE_KEYS.CUSTOM, list);
-        renderCustomQuestionList();
-        document.getElementById("cq-raw").value = "";
-        document.getElementById("cq-correct").value = "";
-        document.getElementById("cq-options").value = "";
-        showToast("✅ 已成功加入自訂題庫！", "success", 2000);
-      });
-
-      document.getElementById("btn-cq-export").addEventListener("click", () => {
-        const list = safeReadJSON(STORE_KEYS.CUSTOM, []);
-        if (list.length === 0) { showToast("目前沒有自訂題目可匯出喔！", "info"); return; }
-        const blob = new Blob([JSON.stringify(list, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url; a.download = "taipei_station_custom_questions.json";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      });
-
-      document.getElementById("cq-import-input").addEventListener("change", (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const data = JSON.parse(reader.result);
-            if (!Array.isArray(data)) throw new Error("格式錯誤");
-            const cur = safeReadJSON(STORE_KEYS.CUSTOM, []);
-            safeWriteJSON(STORE_KEYS.CUSTOM, cur.concat(data));
-            renderCustomQuestionList();
-            showToast(`📂 成功匯入 ${data.length} 題自訂題目！`, "success", 2400);
-          } catch (_) {
-            showToast("⚠️ JSON 檔案格式不正確，無法匯入。", "info", 2600);
-          }
-        };
-        reader.readAsText(file, "UTF-8");
-        e.target.value = "";
-      });
-
-      document.getElementById("btn-cq-play").addEventListener("click", () => {
-        const list = safeReadJSON(STORE_KEYS.CUSTOM, []);
-        if (list.length === 0) { showToast("請先新增至少 1 題自訂題目（或按「填入範例」）！", "info", 2600); return; }
-        startGameSession({ type: "custom" }, state.selectedMode);
-      });
+      // 15. 老師出題已移到老師頁（teacher.html）。學生掃 QR code 後，題目存在這臺裝置，這裡只負責遊玩。
 
       // =========================================================================
       // 15.5 區網雙機即時對戰引擎（可選功能，維持單機優先，支援 15+ 組兩兩 PK）
@@ -7036,7 +6836,6 @@
       const tabExtraBtn = document.getElementById("tab-extra");
       const btnStartGame = document.getElementById("btn-start-game");
       const btnStartTod = document.getElementById("btn-start-tod");
-      const btnOpenCustom = document.getElementById("btn-open-custom");
       const btnToggleHelp = document.getElementById("btn-toggle-help");
       const startHelpDrawer = document.getElementById("start-help-drawer");
       const pickFpsBtn = document.getElementById("pick-fps-btn");
@@ -7074,7 +6873,6 @@
 
         tabLevelsBtn.classList.toggle("active", activeStartTab === "levels");
         tabExtraBtn.classList.toggle("active", activeStartTab === "extra");
-        btnOpenCustom.textContent = customCount > 0 ? `📝 老師出題 (${customCount})` : "📝 老師出題";
 
         planListEl.innerHTML = "";
 
@@ -7154,7 +6952,8 @@
           });
           planListEl.appendChild(drillRow);
 
-          // 3. Teacher Custom Questions
+          // 3. 老師分享的拍照挑戰題（學生掃老師頁的 QR code 後才會出現）
+          if (customCount > 0) {
           const customRow = document.createElement("button");
           customRow.type = "button";
           customRow.className = "plan-row extra" + (state.selectedPlan.type === "custom" ? " selected" : "");
@@ -7163,24 +6962,19 @@
               <span class="plan-badge">📝</span>
               <div class="plan-info">
                 <div class="plan-title">老師自訂題庫</div>
-                <div class="plan-meta">${customCount > 0 ? "遊玩已建立的班級專屬題目" : "可離線新增課文錯字並匯出分享"}</div>
+                <div class="plan-meta">遊玩老師分享的班級專屬題目</div>
               </div>
             </div>
             <div class="plan-right">
-              <span class="plan-pill">${customCount > 0 ? `${customCount} 題可玩` : "前往出題 →"}</span>
+              <span class="plan-pill">${customCount} 題可玩</span>
             </div>
           `;
           customRow.addEventListener("click", () => {
-            if (customCount === 0) {
-              document.getElementById("start-modal").classList.remove("open");
-              renderCustomQuestionList();
-              customModal.classList.add("open");
-              return;
-            }
             state.selectedPlan = { type: "custom" };
             renderStartScreenCards();
           });
           planListEl.appendChild(customRow);
+          }
 
           // 4. Optional LAN 1v1 Versus Battle (15+ Classroom Pairs)
           const lanRow = document.createElement("button");

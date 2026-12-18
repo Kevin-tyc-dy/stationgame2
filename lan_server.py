@@ -53,6 +53,11 @@ def load_static_files():
         "/school.js": ("school.js", "application/javascript; charset=utf-8"),
         "/lost.js": ("lost.js", "application/javascript; charset=utf-8"),
         "/school.css": ("school.css", "text/css; charset=utf-8"),
+        "/teacher.html": ("teacher.html", "text/html; charset=utf-8"),
+        "/station-data.js": ("station-data.js", "application/javascript; charset=utf-8"),
+        "/teacher-share.js": ("teacher-share.js", "application/javascript; charset=utf-8"),
+        "/teacher.js": ("teacher.js", "application/javascript; charset=utf-8"),
+        "/teacher.css": ("teacher.css", "text/css; charset=utf-8"),
     }
     if SHARE:
         files.pop("/station-cover.png")

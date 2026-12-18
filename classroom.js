@@ -391,7 +391,7 @@ window.createClassroom=function({levels,stations,hasSound}){
    }
  });
  root.addEventListener("cancel",e=>{e.preventDefault();exit()});
- document.getElementById("teacher-hub").onclick=teacher;
+ const hub=document.getElementById("teacher-hub");if(hub)hub.onclick=teacher;
  return {login,begin,beginPatrol,save,saveTour,identity,teacher,
    get needsLogin(){return config().classroom&&!student},
    get student(){return student},

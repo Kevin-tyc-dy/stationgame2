@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>老師頁｜臺北車站：小小站務員</title>
+  <link rel="stylesheet" href="./classroom.css" />
+  <link rel="stylesheet" href="./teacher.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <small>臺北車站：小小站務員</small>
+      <h1>老師頁</h1>
+      <p>在這裡出題、看學習紀錄，再用連結或 QR code 把題目分享給學生。學生的遊戲畫面不會出現這些老師功能。</p>
+    </div>
+    <a class="ghost" href="./index.html">開啟學生遊戲 →</a>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="h-hub">
+      <h2 id="h-hub">1　教師專區</h2>
+      <p>值勤紀錄、錯題追蹤、班級名冊、月臺值勤的教師題與教學設定都在這裡。第一次使用要先設定這臺裝置的教師碼。</p>
+      <p class="fine">紀錄存在各自的平板上。想看某臺學生平板的紀錄，就在那臺平板開這一頁，登入教師專區查看。</p>
+      <button type="button" class="main" id="open-hub">開啟教師專區</button>
+    </section>
+
+    <section class="card" aria-labelledby="h-photo">
+      <h2 id="h-photo">2　拍照挑戰出題</h2>
+      <p>在句子裡用中括號標出錯字，例如「大家要專心[置]志複習」。不標錯字就是一張「完全正確」的告示，讓學生練習判斷。</p>
+      <div class="grid">
+        <label>告示標題<input id="cq-title" maxlength="30" placeholder="例如：第六課生字公告" autocomplete="off" /></label>
+        <label>看板大小
+          <select id="cq-size">
+            <option value="large">大型看板</option>
+            <option value="medium" selected>中型立牌</option>
+            <option value="small">小型告示</option>
+            <option value="mini">垃圾桶標語</option>
+          </select>
+        </label>
+      </div>
+      <label>完整句子<input id="cq-raw" maxlength="60" placeholder="例如：期中考將近，大家要專心[置]志複習功課！" autocomplete="off" /></label>
+      <div class="grid">
+        <label>正確的字<input id="cq-correct" maxlength="2" placeholder="例如：致" autocomplete="off" /></label>
+        <label>4 個選項（用逗號分開）<input id="cq-options" maxlength="20" placeholder="例如：致, 置, 志, 治" autocomplete="off" /></label>
+      </div>
+      <div class="grid">
+        <label>答錯時的提示<input id="cq-hint" maxlength="40" placeholder="例如：集中心志，不是放置的置" autocomplete="off" /></label>
+        <label>答對後的說明<input id="cq-explain" maxlength="40" placeholder="例如：「致」是集中、盡力的意思" autocomplete="off" /></label>
+      </div>
+      <div class="row">
+        <button type="button" class="main" id="cq-add">新增這一題</button>
+        <button type="button" id="cq-sample">填入範例</button>
+        <button type="button" id="cq-export">下載題目檔</button>
+        <label class="button">讀入題目檔<input type="file" id="cq-import" accept=".json,application/json" hidden /></label>
+      </div>
+      <p role="status" id="cq-note" class="note"></p>
+      <h3>已建立的題目（<span id="cq-count">0</span> 題）</h3>
+      <ol id="cq-list" class="list"></ol>
+    </section>
+
+    <section class="card" aria-labelledby="h-share">
+      <h2 id="h-share">3　分享給學生</h2>
+      <p>把這臺裝置上的教師題和拍照挑戰題打包成一個連結。學生用 iPad 相機掃 QR code，遊戲打開時就會載入這組題目。</p>
+      <div class="grid">
+        <label>題組名稱<input id="share-title" maxlength="20" placeholder="例如：五年三班第六課" autocomplete="off" /></label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="share-duty" checked /> 月臺值勤教師題（<span id="n-duty">0</span> 題）</label>
+          <label class="check"><input type="checkbox" id="share-photo" checked /> 拍照挑戰題（<span id="n-photo">0</span> 題）</label>
+        </div>
+      </div>
+      <button type="button" class="main" id="make-share">產生分享連結和 QR code</button>
+      <p role="status" id="share-note" class="note"></p>
+      <div id="share-out" hidden>
+        <div class="qr-wrap"><canvas id="qr" aria-label="分享用 QR code"></canvas></div>
+        <label>分享連結<textarea id="share-url" rows="3" readonly></textarea></label>
+        <div class="row">
+          <button type="button" id="copy-url">複製連結</button>
+          <button type="button" id="save-qr">下載 QR code 圖片</button>
+          <button type="button" id="big-qr">全螢幕投影</button>
+        </div>
+        <p class="fine">題目改過之後，請重新產生一次。學生重新掃描後，新的題組會取代舊的。班級名冊和學生代號不會放進連結。</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="qr-full" aria-label="全螢幕 QR code">
+    <canvas id="qr-big"></canvas>
+    <p id="qr-full-title"></p>
+    <button type="button" id="qr-close">關閉</button>
+  </dialog>
+
+  <script src="./qrcode.js"></script>
+  <script src="./journal.js"></script>
+  <script src="./practice.js"></script>
+  <script src="./station-data.js"></script>
+  <script src="./teacher-share.js"></script>
+  <script src="./classroom.js"></script>
+  <script src="./teacher.js"></script>
+</body>
+</html>

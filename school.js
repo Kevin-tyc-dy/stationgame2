@@ -172,6 +172,10 @@ bar.id="lesson-bar";
 bar.hidden=true;
 document.body.append(dialog,bar);
 let hall=false;
+// 移動方式預設：低年級一律自動帶路；中、高年級在平板手機用平板觸控，電腦用自動帶路。學生自己選過就照學生的選擇。
+const touchDevice=!!(window.STATION_PERF&&window.STATION_PERF.touchDevice);
+const defaultMode=g=>g>0&&touchDevice?"touch":"guide";
+let modeChosen=false;
 let grade=0, mode="guide", auto=true, ruby=true, rate=.85, large=false;
 let step=0, page="", previous="", answers=[], active=false, stored=true;
 let ticket=null, recordedPA="", voiceId=0, verifiedPlatform="";
@@ -295,7 +299,7 @@ function adjust(cmd){
 function pick(){
   if(room.needsLogin){
     close();
-    return room.login(g=>{grade=g;auto=ruby=g===0;rate=g===0?.85:1;pick()});
+    return room.login(g=>{grade=g;auto=ruby=g===0;rate=g===0?.85:1;if(!modeChosen)mode=defaultMode(g);pick()});
   }
   page="pick";
   const descriptions=hall?["找錯字，讀懂短句","讀懂順序和原因","比較通知，判斷條件"]:["讀短句，找關鍵詞","比較線索，理解前後文","整合資訊，推論語意"];
@@ -931,8 +935,8 @@ function dispatch(cmd){
   }
   if(cmd==="ask")return game.interact();
   const n=Number(cmd.slice(-1));
-  if(!room.student&&cmd.startsWith("grade")){if(hall)patrol.chooseSet(null);grade=n;auto=ruby=grade===0;rate=grade===0 ? .85 : 1}
-  if(cmd.startsWith("mode"))mode=["guide","fps","touch"][n];
+  if(!room.student&&cmd.startsWith("grade")){if(hall)patrol.chooseSet(null);grade=n;auto=ruby=grade===0;rate=grade===0 ? .85 : 1;if(!modeChosen)mode=defaultMode(grade)}
+  if(cmd.startsWith("mode")){mode=["guide","fps","touch"][n];modeChosen=true}
   adjust(cmd);
   if(page==="pick"||cmd==="pick"){archive=false;return pick()}
   if(page==="board"&&cmd.startsWith("choice")){

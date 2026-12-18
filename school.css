@@ -416,3 +416,12 @@
  #school.outcome *{animation:none!important}
 }
 
+/* 遊戲中的功能列（離開、全站地圖、筆記本……）：平板觸控時貼齊畫面底部，夾在左邊搖桿和右邊按鈕中間，不擋住畫面中央。 */
+body.touch-mode:is(.in-patrol,.on-duty) #lesson-bar:not([hidden]){bottom:max(10px,env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:center;padding:6px;gap:6px}
+body.touch-mode:is(.in-patrol,.on-duty):not(.school-guided) #lesson-bar:not([hidden]){max-width:calc(100vw - 352px)}
+body.touch-mode:is(.in-patrol,.on-duty) #lesson-bar button{min-height:44px;font-size:15px;padding:6px 12px}
+body.touch-mode:is(.in-patrol,.on-duty) #lesson-bar .primary{margin-left:0;font-size:16px}
+/* 手機直拿時底部太窄，改貼在上方狀態列下面。 */
+@media(max-width:700px) and (min-height:511px){
+  body.touch-mode:is(.in-patrol,.on-duty):not(.school-guided) #lesson-bar:not([hidden]){bottom:auto;top:calc(64px + env(safe-area-inset-top));max-width:96vw}
+}

@@ -895,6 +895,41 @@
       };
     })();
   </script>
+  <style>
+    /* 旅客聊天與求助事件 */
+    #npc-talk-btn {
+      position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 26;
+      display: none; pointer-events: auto; touch-action: manipulation;
+      background: rgba(15, 23, 42, 0.86); color: #fff; border: 2px solid #fbbf24; border-radius: 999px;
+      padding: 10px 18px; font: 800 15px var(--font-main); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32); cursor: pointer;
+    }
+    #npc-talk-btn.show { display: block; }
+    #npc-talk-btn.help { background: #b45309; border-color: #fde68a; }
+    #npc-talk-btn kbd { font: 700 11px var(--font-main); background: rgba(255,255,255,.18); border-radius: 5px; padding: 1px 5px; margin-left: 6px; }
+    #npc-chat {
+      position: fixed; left: 50%; bottom: 128px; transform: translateX(-50%); z-index: 27;
+      width: min(540px, calc(100vw - 32px)); display: none; pointer-events: auto;
+      background: rgba(255, 252, 248, 0.98); color: var(--ink); border-radius: 18px;
+      border: 2px solid #f59e0b; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.34); padding: 14px 16px 12px;
+    }
+    #npc-chat.show { display: block; }
+    #npc-chat .npc-head { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #92400e; font-size: 14px; }
+    #npc-chat .npc-head .npc-help-count { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 700; }
+    #npc-chat .npc-line { font-size: 19px; line-height: 1.55; margin: 8px 0 10px; font-weight: 700; }
+    #npc-chat .npc-note { font-size: 15px; line-height: 1.5; margin: -2px 0 10px; padding: 8px 10px; border-radius: 10px; background: #fef3c7; }
+    #npc-chat .npc-note.good { background: #dcfce7; }
+    #npc-chat .npc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    #npc-chat button {
+      font: 800 15px var(--font-main); border-radius: 12px; padding: 9px 13px; cursor: pointer; touch-action: manipulation;
+      border: 2px solid #cbd5e1; background: #fff; color: var(--ink);
+    }
+    #npc-chat button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    #npc-chat button.choice { flex: 1 1 100%; text-align: left; }
+    #npc-chat button.choice.wrong { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+    #npc-chat button.choice.right { border-color: #4ade80; background: #dcfce7; }
+    #npc-chat button.npc-speak { margin-left: 4px; padding: 3px 9px; font-size: 13px; border-radius: 999px; }
+    @media (max-height: 560px) { #npc-talk-btn { bottom: 96px; } #npc-chat { bottom: 70px; } #npc-chat .npc-line { font-size: 17px; } }
+  </style>
 </head>
 <body>
   <main id="title-page" aria-label="遊戲首頁">
@@ -4698,6 +4733,259 @@
         player.yaw += dYaw;
         player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch + dPitch));
       }
+      // =========================================================================
+      // 旅客聊天與求助事件：走近站內旅客可以聊天；頭上出現「！」的旅客需要幫忙，
+      // 選出合適的回答就能幫到他。另外記錄，不列入成績與學習報告。
+      // =========================================================================
+      const npcChat = (() => {
+        const CHATS = [
+          "臺北車站好大，我第一次來差點迷路了，還好有指標可以看。",
+          "我要搭火車去花蓮看外婆，好期待喔！",
+          "我每天搭捷運上班，車廂裡很安靜，大家都很守規矩。",
+          "小站務員，謝謝你幫忙檢查告示！",
+          "走累了可以到旁邊的座位休息一下，記得多喝水。",
+          "我在等朋友，我們約在中央大廳碰面。",
+          "你知道嗎？臺北車站有臺鐵、高鐵和捷運，所以每天都好多人。",
+          "看告示的時候要仔細讀，錯一個字，意思可能就不一樣了。",
+          "下雨天地板比較滑，走路要放慢腳步喔。",
+          "我的行李好重，還好有電梯可以搭。",
+          "排隊的時候不插隊，大家都會覺得很舒服。",
+          "我們班今天校外教學，老師說要跟緊隊伍，不可以亂跑。",
+          "聽廣播的時候要安靜，才不會錯過重要的消息。",
+          "我剛剛在伴手禮店買了鳳梨酥，要帶回去送給同事。",
+          "時刻表上有車次、時間和月臺，看懂了就不怕搭錯車。",
+          "遇到不懂的事，可以到旅客服務台問站務人員。",
+          "搭手扶梯的時候，我都會站穩並握好扶手。",
+          "我喜歡看車站裡的旅客，每個人都要去不同的地方。"
+        ];
+        const SEATED = [
+          "我在等車，順便看一下手機裡的車票。",
+          "坐在這裡休息一下，等一下還要轉搭捷運。",
+          "我的列車還有半小時才開，先坐著看看大家。"
+        ];
+        const HELPS = [
+          { q: "不好意思，我要搭高鐵，應該跟著哪一種顏色的指標走？",
+            a: ["跟著橘色的高鐵指標走", "跟著藍色的臺鐵指標走", "隨便找一個出口出去"], ok: 0,
+            why: "車站用不同顏色分路線。地上的橘色導引線通往高鐵。" },
+          { q: "糟糕，我的票卡不見了，該怎麼辦才好？",
+            a: ["到旅客服務台請站務人員幫忙", "直接從閘門下面鑽過去", "坐在地上等票卡自己出現"], ok: 0,
+            why: "遇到困難可以找站務人員，旅客服務台就是幫忙解決問題的地方。" },
+          { q: "我想問路，要怎麼開口比較有禮貌？",
+            a: ["「不好意思，請問……」", "「喂！那個……」", "「快點告訴我……」"], ok: 0,
+            why: "先說「不好意思」、「請問」，對方會更願意幫忙。" },
+          { q: "搭手扶梯的時候，要注意什麼呢？",
+            a: ["站穩並握好扶手", "在手扶梯上跑跑跳跳", "坐在階梯上休息"], ok: 0,
+            why: "站穩、握好扶手最安全，不在手扶梯上奔跑或嬉戲。" },
+          { q: "月臺地上的黃色線是做什麼用的？",
+            a: ["列車進站時，要站在黃線後面等候", "可以坐在黃線上等車", "黃線只是好看的裝飾"], ok: 0,
+            why: "黃線提醒我們和軌道保持距離，列車進站時要站在黃線後面。" },
+          { q: "列車到了，我要怎麼上車才對？",
+            a: ["先讓車上的人下車，再依序上車", "門一開就馬上擠進去", "站在車門正中間擋住"], ok: 0,
+            why: "先下後上、依序排隊，大家都能順利上下車。" },
+          { q: "告示上寫「候車室」，這個「候」是什麼意思？",
+            a: ["等待", "時候", "問候"], ok: 0,
+            why: "「候車」就是等車，「候車室」是等車的地方。" },
+          { q: "電梯門口貼著「暫停服務」，是什麼意思？",
+            a: ["現在暫時不能使用", "以後永遠都不能用", "可以免費使用"], ok: 0,
+            why: "「暫停」是暫時停止，修好之後就會恢復使用。" },
+          { q: "廣播說「列車即將進站」，「即將」是什麼意思？",
+            a: ["快要", "已經", "不會"], ok: 0,
+            why: "「即將進站」就是列車快要到了，要準備好。" },
+          { q: "我看到地上有一個錢包，可能是別人掉的，該怎麼做？",
+            a: ["交給站務人員或旅客服務台", "放進自己的包包", "假裝沒看到走開"], ok: 0,
+            why: "撿到東西要交給站務人員，失主才找得回來。" },
+          { q: "博愛座應該優先讓給誰坐？",
+            a: ["長輩、孕婦、抱小孩或行動不便的人", "最早上車的人", "背包最大的人"], ok: 0,
+            why: "博愛座留給更需要座位的人，有需要時主動讓座。" },
+          { q: "我想找「寄物櫃」，它是做什麼用的？",
+            a: ["暫時存放行李", "買車票", "查時刻表"], ok: 0,
+            why: "寄物櫃可以暫時放行李，逛街或辦事時比較輕鬆。" },
+          { q: "在列車上要講電話，怎麼做比較好？",
+            a: ["小聲說話，長話短說", "開擴音大聲聊天", "對著窗戶大喊"], ok: 0,
+            why: "在大家一起使用的地方，小聲說話是尊重別人。" },
+          { q: "我在時刻表上看到「誤點」兩個字，是什麼意思？",
+            a: ["列車比預定的時間晚到", "列車提早開走", "列車停止行駛"], ok: 0,
+            why: "「誤點」表示列車晚了，比原本的時間慢一些。" },
+          { q: "我要送伴手禮給生病的奶奶，說哪一句祝福最合適？",
+            a: ["「祝您早日康復」", "「祝您考試順利」", "「祝您生意興隆」"], ok: 0,
+            why: "「早日康復」是祝福生病的人快點好起來。" }
+        ];
+        const NAMES = ["旅客", "大哥哥", "大姊姊", "叔叔", "阿姨", "爺爺", "奶奶", "同學"];
+        const shuffleOrder = (n) => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+        let chatOrder = shuffleOrder(CHATS.length), chatPos = 0, helpOrder = shuffleOrder(HELPS.length), helpPos = 0;
+
+        let helped = 0;
+        try { helped = Number(localStorage.getItem("station-npc-helped")) || 0; } catch (e) {}
+
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.id = "npc-talk-btn";
+        const panel = document.createElement("div");
+        panel.id = "npc-chat"; panel.setAttribute("role", "dialog"); panel.setAttribute("aria-live", "polite");
+        document.body.append(btn, panel);
+
+        // 需要幫忙的旅客頭上顯示「！」
+        const markCanvas = document.createElement("canvas"); markCanvas.width = markCanvas.height = 128;
+        { const c = markCanvas.getContext("2d");
+          c.fillStyle = "#f59e0b"; c.beginPath(); c.arc(64, 58, 48, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.moveTo(50, 98); c.lineTo(64, 124); c.lineTo(78, 98); c.fill();
+          c.lineWidth = 6; c.strokeStyle = "#fff"; c.beginPath(); c.arc(64, 58, 45, 0, Math.PI * 2); c.stroke();
+          c.fillStyle = "#fff"; c.font = "bold 72px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("！", 64, 62); }
+        const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(markCanvas), depthTest: false, transparent: true }));
+        marker.scale.set(0.62, 0.62, 1); marker.renderOrder = 10; marker.visible = false;
+        scene.add(marker);
+
+        let openedAt = { x: 0, z: 0 }, near = null, current = null, needy = null, needyUntil = 0, nextEventAt = performance.now() + 25000, lastScan = 0;
+
+        function blocked() {
+          if (!state.started || state.modalOpen || state.levelEnded) return true;
+          if (typeof school !== "undefined" && (school.open || school.guided || school.looking || school.reviewing)) return true;
+          return !!(duty && duty.ride);
+        }
+        function candidates() {
+          if (duty) return platform ? platform.footTraffic.lanes.map(a => ({ p: a.p, mesh: a.mesh, agent: a })) : [];
+          return [...walkingNPCs.map(a => ({ p: a.p, mesh: a.mesh, agent: a })), ...seats.map(m => ({ p: m.position, mesh: m, seated: true }))];
+        }
+        function sameFloor(c) { return Math.abs((c.p.y || 0) - player.floorY) < 1.2 && c.mesh.visible !== false; }
+        function distance(c) { return Math.hypot(c.p.x - player.pos.x, c.p.z - player.pos.z); }
+        function sayName(c) {
+          if (!c.nameIdx && c.nameIdx !== 0) c.nameIdx = (c.mesh.id * 7) % NAMES.length;
+          return NAMES[c.nameIdx];
+        }
+        function hidePrompt() { btn.classList.remove("show", "help"); }
+        function showPrompt(c) {
+          const isHelp = needy && c.mesh === needy.mesh;
+          const touch = state.mode === "touch" || state.mode === "easy";
+          btn.innerHTML = (isHelp ? "🙋 幫助旅客" : "💬 和旅客聊聊") + (touch ? "" : "<kbd>T</kbd>");
+          btn.classList.toggle("help", !!isHelp);
+          btn.classList.add("show");
+        }
+        function close() {
+          panel.classList.remove("show"); panel.innerHTML = "";
+          if (current && current.agent && !duty) current.agent.wait = Math.min(current.agent.wait || 0, 0.8);
+          current = null;
+        }
+        function speakBtn(text) {
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "npc-speak"; b.textContent = "🔊 朗讀";
+          b.onclick = (e) => { e.stopPropagation(); try { speakLocal(text); } catch (_) {} };
+          return b;
+        }
+        function render(title, line, actions, note) {
+          panel.innerHTML = "";
+          const head = document.createElement("div"); head.className = "npc-head";
+          head.append(title, speakBtn(line));
+          const count = document.createElement("span"); count.className = "npc-help-count";
+          count.textContent = "已幫助 " + helped + " 位旅客"; head.append(count);
+          const p = document.createElement("div"); p.className = "npc-line"; p.textContent = "「" + line + "」";
+          panel.append(head, p);
+          if (note) { const n = document.createElement("div"); n.className = "npc-note" + (note.good ? " good" : ""); n.textContent = note.text; panel.append(n); }
+          const row = document.createElement("div"); row.className = "npc-actions";
+          actions.forEach(a => row.append(a)); panel.append(row);
+          panel.classList.add("show");
+        }
+        function button(label, cls, fn) {
+          const b = document.createElement("button"); b.type = "button"; b.className = cls || ""; b.textContent = label;
+          b.onclick = (e) => { e.stopPropagation(); fn(b); };
+          return b;
+        }
+        function greeting() {
+          return state.timeOfDay === "morning" ? "早安！" : state.timeOfDay === "night" ? "晚安！" : "午安！";
+        }
+        function openChat(c) {
+          if (current !== c) openedAt = { x: player.pos.x, z: player.pos.z };
+          current = c;
+          if (c.agent && c.agent.wait !== undefined && !duty) c.agent.wait = Math.max(c.agent.wait || 0, 6);
+          if (needy && c.mesh === needy.mesh) return openHelp(c);
+          const pool = c.seated ? SEATED : CHATS;
+          const line = (c.talks ? "" : greeting()) + (c.seated ? pool[(c.mesh.id + (c.talks || 0)) % pool.length] : CHATS[chatOrder[chatPos++ % CHATS.length]]);
+          c.talks = (c.talks || 0) + 1;
+          render("💬 " + sayName(c), line, [
+            button("再聊一句", "primary", () => openChat(c)),
+            button("再見", "", close)
+          ]);
+        }
+        function openHelp(c) {
+          const h = needy.help;
+          const order = needy.order;
+          const choices = order.map(i => button((order.indexOf(i) + 1) + ". " + h.a[i], "choice", (b) => answer(c, h, i, b)));
+          render("🙋 " + sayName(c) + "需要幫忙", h.q, choices);
+        }
+        function answer(c, h, i, b) {
+          if (i !== h.ok) {
+            b.classList.add("wrong"); b.disabled = true;
+            const note = panel.querySelector(".npc-note") || document.createElement("div");
+            note.className = "npc-note"; note.textContent = "嗯……好像不太對，再想一想。";
+            if (!note.parentNode) panel.insertBefore(note, panel.querySelector(".npc-actions"));
+            return;
+          }
+          helped++;
+          try { localStorage.setItem("station-npc-helped", String(helped)); } catch (e) {}
+          try { SoundFX.playSuccess(1); } catch (e) {}
+          needy = null; marker.visible = false; nextEventAt = performance.now() + 45000 + Math.random() * 25000;
+          render("🙋 " + sayName(c), "謝謝你，小站務員！你幫了我一個大忙。", [button("不客氣", "primary", close)],
+            { good: true, text: "✔ " + h.a[h.ok] + "。" + h.why });
+        }
+        function startEvent(now) {
+          nextEventAt = now + 45000 + Math.random() * 25000;
+          if (duty) return; // 月臺值勤有時間安排，不插入求助事件
+          const list = candidates().filter(c => !c.seated && sameFloor(c) && c.agent && !c.agent.leader).filter(c => { const d = distance(c); return d > 6 && d < 22; });
+          if (!list.length) { nextEventAt = now + 8000; return; }
+          const c = list[Math.floor(Math.random() * list.length)];
+          const help = HELPS[helpOrder[helpPos++ % HELPS.length]];
+          needy = { mesh: c.mesh, p: c.p, agent: c.agent, help, order: shuffleOrder(help.a.length) };
+          needyUntil = now + 50000;
+          if (c.agent.wait !== undefined) c.agent.wait = 50; // 站著等你過去
+        }
+
+        function frame(now) {
+          if (needy) {
+            if (now > needyUntil || duty) { if (needy.agent && needy.agent.wait !== undefined) needy.agent.wait = 0; needy = null; marker.visible = false; }
+            else {
+              marker.visible = needy.mesh.visible !== false && Math.abs((needy.p.y || 0) - player.floorY) < 1.2;
+              marker.position.set(needy.p.x, (needy.p.y || 0) + 2.35 + Math.sin(now * 0.005) * 0.06, needy.p.z);
+            }
+          }
+          if (now - lastScan < 150) return;
+          lastScan = now;
+          if (blocked()) { hidePrompt(); if (current) close(); return; }
+          if (!needy && now > nextEventAt) startEvent(now);
+          if (current) {
+            hidePrompt();
+            // 自己走開，或旅客走遠了，就結束對話。
+            if (Math.hypot(player.pos.x - openedAt.x, player.pos.z - openedAt.z) > 3.5 || distance(current) > 8 || !sameFloor(current)) close();
+            return;
+          }
+          let best = null, bestD = duty ? 2.2 : 2.5;
+          for (const c of candidates()) {
+            if (!sameFloor(c)) continue;
+            const d = distance(c);
+            if (d < bestD) { bestD = d; best = c; }
+          }
+          if (needy && best && best.mesh === needy.mesh) best = { ...best, agent: needy.agent };
+          near = best;
+          if (near) showPrompt(near); else hidePrompt();
+        }
+
+        btn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); if (near && !current && !blocked()) { hidePrompt(); openChat(near); } });
+        panel.addEventListener("pointerdown", (e) => e.stopPropagation());
+        window.addEventListener("keydown", (e) => {
+          if (!state.started || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "")) return;
+          if (current && /^Digit[1-4]$/.test(e.code)) {
+            const choices = panel.querySelectorAll("button.choice");
+            const b = choices[Number(e.code.slice(-1)) - 1];
+            if (b) { e.preventDefault(); e.stopImmediatePropagation(); b.click(); }
+            return;
+          }
+          if (e.code !== "KeyT") return;
+          if (current) {
+            const primary = panel.querySelector("button.primary");
+            e.preventDefault();
+            if (primary) primary.click(); else if (!panel.querySelector("button.choice")) close();
+          } else if (near && !blocked()) { e.preventDefault(); hidePrompt(); openChat(near); }
+        }, true);
+        return { frame, close };
+      })();
+
       window.addEventListener("orientationchange", resetGyroBaseline);
       document.addEventListener("visibilitychange", resetGyroBaseline);
 
@@ -7545,6 +7833,7 @@
           if(duty.ride)watchBoarding();
           camera.updateMatrixWorld(true);
           if(school.looking)showObjects();
+          npcChat.frame(nowMs);
           perfTick(nowMs);
           renderer.render(platform.world,camera);
           return;
@@ -7556,6 +7845,7 @@
         else updateRaycaster();
         updateCompass();
         if (nowMs - lastMinimapMs >= PERF.minimapMs) { lastMinimapMs = nowMs; drawMinimap(elapsed); }
+        npcChat.frame(nowMs);
         // 樓層或模式改變時，以及每隔幾秒，補算一次固定物件的陰影。
         const shadowKey = state.currentFloor + "|" + inHall() + "|" + state.levelEnded;
         if (shadowKey !== lastShadowKey || nowMs - lastShadowMs > 3000) { lastShadowKey = shadowKey; lastShadowMs = nowMs; refreshShadows(); }

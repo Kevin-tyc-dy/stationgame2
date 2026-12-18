@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import socket
 import struct
 import sys
@@ -634,6 +635,190 @@ class BattleHub:
 HUB = BattleHub()
 
 
+# =============================================================================
+# 教室分享（--share）時的成績回傳與名冊同步
+#   POST /api/records  學生裝置送回一筆紀錄，附加寫入 records/日期.jsonl，依紀錄編號去重
+#   GET  /api/records  教師電腦讀取全部紀錄（只限 127.0.0.1 或 ::1）
+#   PUT  /api/roster   教師電腦上傳名冊，存成 records/roster.json（只限 127.0.0.1 或 ::1）
+#   GET  /api/roster   學生裝置讀取名冊（只有班級、年級、座號、代號和內部編號）
+# =============================================================================
+RECORDS_DIR = os.path.join(BASE_DIR, "records")
+ROSTER_FILE = os.path.join(RECORDS_DIR, "roster.json")
+BODY_LIMIT = 256 * 1024
+RECORD_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+LOCAL_PEERS = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+_records = None
+
+
+def load_records():
+    """紀錄編號 → 最後一次收到的內容（一行 JSON）。依日期檔案順序讀，後面的蓋過前面的。"""
+    global _records
+    if _records is None:
+        _records = {}
+        if os.path.isdir(RECORDS_DIR):
+            for name in sorted(os.listdir(RECORDS_DIR)):
+                if not name.endswith(".jsonl"):
+                    continue
+                try:
+                    with open(os.path.join(RECORDS_DIR, name), encoding="utf-8") as f:
+                        for line in f:
+                            line = line.strip()
+                            try:
+                                item = json.loads(line) if line else None
+                            except ValueError:
+                                continue
+                            if isinstance(item, dict) and isinstance(item.get("id"), str):
+                                _records[item["id"]] = line
+                except OSError:
+                    continue
+    return _records
+
+
+def check_record(item):
+    if not isinstance(item, dict):
+        return "紀錄必須是 JSON 物件"
+    if not isinstance(item.get("id"), str) or not RECORD_ID.match(item["id"]):
+        return "缺少或不正確的紀錄編號"
+    if not isinstance(item.get("started", item.get("date")), str):
+        return "缺少開始時間"
+    tasks = item.get("tasks")
+    if not isinstance(tasks, list) or not all(isinstance(t, dict) and isinstance(t.get("questions", []), list) for t in tasks):
+        return "缺少作答內容"
+    if item.get("student") is not None and not isinstance(item.get("student"), dict):
+        return "學生資料格式錯誤"
+    return None
+
+
+def save_record(item):
+    """回傳 True 表示新寫入；內容和上次相同就不重複寫。"""
+    line = json.dumps(item, ensure_ascii=False, separators=(",", ":"))
+    store = load_records()
+    if store.get(item["id"]) == line:
+        return False
+    os.makedirs(RECORDS_DIR, exist_ok=True)
+    with open(os.path.join(RECORDS_DIR, time.strftime("%Y-%m-%d") + ".jsonl"), "a", encoding="utf-8") as f:
+        f.write(line + "\n")
+    store[item["id"]] = line
+    return True
+
+
+def clean_roster(data):
+    """只留下班級、年級、座號、代號和內部編號；格式和教師專區的名冊規則相同。"""
+    if not isinstance(data, dict) or not isinstance(data.get("classes"), list) or len(data["classes"]) > 60:
+        return None
+    classes = []
+    for c in data["classes"]:
+        if not isinstance(c, dict) or not isinstance(c.get("name"), str) or not isinstance(c.get("people"), list):
+            return None
+        name, g = c["name"].strip(), c.get("g")
+        if not name or len(name) > 16 or re.search(r"[<>&]", name) or g not in (0, 1, 2) or len(c["people"]) > 300:
+            return None
+        people = []
+        for p in c["people"]:
+            if not isinstance(p, dict):
+                return None
+            seat, code, pid = p.get("seat"), p.get("code"), p.get("id")
+            if not (isinstance(seat, str) and re.fullmatch(r"[1-9]\d{0,2}", seat)):
+                return None
+            if not (isinstance(code, str) and 0 < len(code) <= 20 and not re.search(r"[<>&\s,，]", code)):
+                return None
+            if not (isinstance(pid, str) and RECORD_ID.match(pid)):
+                return None
+            people.append({"seat": seat, "code": code, "id": pid})
+        classes.append({"name": name, "g": g, "people": people})
+    return {"classroom": data.get("classroom") is True, "classes": classes, "updated": time.strftime("%Y-%m-%d %H:%M")}
+
+
+def from_localhost(writer, headers):
+    """只接受教師電腦本機（127.0.0.1／::1）連線，而且網址也是本機位址。"""
+    peer = (writer.get_extra_info("peername") or ("",))[0]
+    host = headers.get("host", "").lower()
+    host_name = host.rsplit(":", 1)[0] if not host.startswith("[") else host.split("]")[0] + "]"
+    return peer in LOCAL_PEERS and host_name in ("127.0.0.1", "localhost", "[::1]")
+
+
+def same_origin(headers):
+    """瀏覽器送來的 Origin 必須和網址相同，避免其他網站替老師送出資料。"""
+    origin = headers.get("origin")
+    return origin is None or urlparse(origin).netloc.lower() == headers.get("host", "").lower()
+
+
+async def read_json_body(reader, headers):
+    if "application/json" not in headers.get("content-type", "").lower():
+        return None, "415 Unsupported Media Type"
+    try:
+        size = int(headers.get("content-length", ""))
+    except ValueError:
+        return None, "411 Length Required"
+    if size <= 0 or size > BODY_LIMIT:
+        return None, "413 Payload Too Large"
+    try:
+        raw = await asyncio.wait_for(reader.readexactly(size), timeout=15.0)
+        return json.loads(raw.decode("utf-8")), None
+    except (ValueError, UnicodeDecodeError):
+        return None, "400 Bad Request"
+    except Exception:
+        return None, "408 Request Timeout"
+
+
+async def send_json(writer, status, obj):
+    body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+    await send_http_response(writer, status, "application/json; charset=utf-8", body, ["Cache-Control: no-store"])
+
+
+async def handle_share_api(method, path, reader, writer, headers):
+    """處理分享模式的紀錄與名冊 API；回傳 False 表示不是這些路徑。"""
+    if path not in ("/api/records", "/api/roster"):
+        return False
+    if method in ("POST", "PUT") and not same_origin(headers):
+        await send_json(writer, "403 Forbidden", {"ok": False, "error": "來源不符"})
+        return True
+    if path == "/api/records" and method == "POST":
+        item, error = await read_json_body(reader, headers)
+        problem = error or check_record(item)
+        if problem:
+            status = problem if error else "400 Bad Request"
+            await send_json(writer, status, {"ok": False, "error": problem})
+            return True
+        added = save_record(item)
+        await send_json(writer, "200 OK", {"ok": True, "id": item["id"], "duplicate": not added})
+        return True
+    if path == "/api/records" and method == "GET":
+        if not from_localhost(writer, headers):
+            await send_json(writer, "403 Forbidden", {"ok": False, "error": "只有教師電腦可以讀取全班紀錄"})
+            return True
+        body = ("[" + ",".join(load_records().values()) + "]").encode("utf-8")
+        await send_http_response(writer, "200 OK", "application/json; charset=utf-8", body, ["Cache-Control: no-store"])
+        return True
+    if path == "/api/roster" and method == "PUT":
+        if not from_localhost(writer, headers):
+            await send_json(writer, "403 Forbidden", {"ok": False, "error": "只有教師電腦可以上傳名冊"})
+            return True
+        data, error = await read_json_body(reader, headers)
+        roster = None if error else clean_roster(data)
+        if roster is None:
+            await send_json(writer, error or "400 Bad Request", {"ok": False, "error": "名冊格式不正確"})
+            return True
+        os.makedirs(RECORDS_DIR, exist_ok=True)
+        temp = ROSTER_FILE + ".tmp"
+        with open(temp, "w", encoding="utf-8") as f:
+            json.dump(roster, f, ensure_ascii=False)
+        os.replace(temp, ROSTER_FILE)
+        await send_json(writer, "200 OK", {"ok": True, "classes": len(roster["classes"])})
+        return True
+    if path == "/api/roster" and method == "GET":
+        try:
+            with open(ROSTER_FILE, "rb") as f:
+                body = f.read()
+        except OSError:
+            await send_json(writer, "404 Not Found", {"ok": False, "error": "教師電腦還沒有上傳名冊"})
+            return True
+        await send_http_response(writer, "200 OK", "application/json; charset=utf-8", body, ["Cache-Control: no-store"])
+        return True
+    await send_json(writer, "405 Method Not Allowed", {"ok": False})
+    return True
+
+
 async def send_http_response(writer: asyncio.StreamWriter, status: str, content_type: str, body: bytes, extra_headers=None):
     lines = [
         f"HTTP/1.1 {status}",
@@ -736,7 +921,7 @@ async def handle_connection(reader: asyncio.StreamReader, writer: asyncio.Stream
         # 2) HTTP API（區網健康檢查 & 房間狀態總覽）
         if SHARE and method == "GET" and path == "/api/health":
             # 教師電腦用 127.0.0.1 開啟時，首頁和老師頁靠這裡的區網位址產生學生用的 QR Code。
-            payload = json.dumps({"ok": True, "lanBattle": False, "share": True,
+            payload = json.dumps({"ok": True, "lanBattle": False, "share": True, "records": True,
                                   "ips": [SHARE_IP] if SHARE_IP else []}).encode("utf-8")
             await send_http_response(writer, "200 OK", "application/json", payload, ["Cache-Control: no-store"])
             return
@@ -752,6 +937,9 @@ async def handle_connection(reader: asyncio.StreamReader, writer: asyncio.Stream
             }, ensure_ascii=False).encode("utf-8")
             await send_http_response(writer, "200 OK", "application/json; charset=utf-8", payload, ["Cache-Control: no-store"])
             writer.close()
+            return
+
+        if SHARE and await handle_share_api(method, path, reader, writer, headers):
             return
 
         if not SHARE and method == "GET" and path == "/api/rooms":

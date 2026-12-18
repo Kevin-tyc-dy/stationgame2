@@ -130,6 +130,116 @@ window.createClassroom=function({levels,stations,hasSound}){
    });
    return rows.sort((a,b)=>(b.started||b.date).localeCompare(a.started||a.date));
  }
+ // ---- 教室分享（Python）：紀錄送回教師電腦、名冊從教師電腦讀取 ----
+ // file://、GitHub Pages 和 PowerShell 分享都沒有這些 API，偵測不到就不顯示按鈕、不送出，也不顯示錯誤。
+ const isWeb=/^https?:$/.test(location.protocol);
+ const onTeacherPC=/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/i.test(location.hostname);
+ const outboxKey="tpe_records_outbox", apiKey="tpe_records_api";
+ let serverApi=false, serverRoster=null, flushing=false, flushTimer=0;
+ const dirty=new Set();
+ async function probe(){
+   if(!isWeb)return false;
+   try{
+     const r=await fetch("/api/health",{cache:"no-store"});
+     const d=r.ok?await r.json():null;
+     serverApi=!!(d&&d.records===true);
+     try{if(serverApi)localStorage.setItem(apiKey,location.origin);else localStorage.removeItem(apiKey)}catch{}
+   }catch{}
+   return serverApi;
+ }
+ // 這個網址曾經確認有回傳 API，就算暫時斷線也先把紀錄排進待送出佇列。
+ const apiKnown=()=>{try{return serverApi||localStorage.getItem(apiKey)===location.origin}catch{return serverApi}};
+ const outbox=()=>{try{const v=JSON.parse(localStorage.getItem(outboxKey));return Array.isArray(v)?v:[]}catch{return []}};
+ const setOutbox=ids=>{try{localStorage.setItem(outboxKey,JSON.stringify(ids.slice(-500)))}catch{}};
+ function queue(id){
+   if(!isWeb||!apiKnown())return;
+   dirty.add(id);
+   const ids=outbox();if(!ids.includes(id)){ids.push(id);setOutbox(ids)}
+   schedule(1200);
+ }
+ function schedule(ms){clearTimeout(flushTimer);flushTimer=setTimeout(flush,ms)}
+ async function getRecord(id){
+   const database=await db();
+   return new Promise((resolve,reject)=>{
+     const req=database.transaction("runs").objectStore("runs").get(id);
+     req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+   });
+ }
+ async function flush(){
+   if(flushing||!isWeb||!outbox().length)return;
+   flushing=true;
+   try{
+     if(!serverApi&&!(await probe()))return;
+     for(const id of outbox()){
+       const r=await getRecord(id);
+       dirty.delete(id);
+       let ok=!r;
+       if(r){
+         const res=await fetch("/api/records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)});
+         // 400／413 表示這筆紀錄本身不合格，重送也不會成功，就不再排隊。
+         ok=res.ok||res.status===400||res.status===413;
+         if(!ok)break;
+       }
+       if(!dirty.has(id))setOutbox(outbox().filter(x=>x!==id));
+     }
+   }catch{serverApi=false}
+   finally{flushing=false;if(outbox().length)schedule(dirty.size?1200:30000)}
+ }
+ async function fetchRoster(){
+   if(!isWeb)return null;
+   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),2500);
+   try{
+     const r=await fetch("/api/roster",{cache:"no-store",signal:ctl.signal});
+     const d=r.ok?await r.json():null;
+     if(d&&Array.isArray(d.classes))serverRoster=d;
+     return serverRoster;
+   }catch{return null}
+   finally{clearTimeout(timer)}
+ }
+ if(isWeb){
+   probe().then(ok=>{if(ok)fetchRoster();if(outbox().length)schedule(1500)});
+   window.addEventListener("online",()=>schedule(500));
+   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&outbox().length)schedule(800)});
+ }
+ // 讀回的紀錄來自其他裝置，先整理成教師專區能安全顯示的格式。
+ const num=v=>Number.isFinite(Number(v))?Number(v):0;
+ const text=(v,n=400)=>v==null?v:String(v).slice(0,n);
+ function cleanRecord(r){
+   if(!r||typeof r!=="object"||typeof r.id!=="string"||!/^[\w-]{1,64}$/.test(r.id)||!Array.isArray(r.tasks))return null;
+   const out=structuredClone(r);
+   out.started=text(out.started,40);out.date=text(out.date,40);out.grade=text(out.grade,10);
+   if(!out.started&&!out.date)return null;
+   if(out.student&&typeof out.student==="object")
+     out.student={...out.student,room:text(out.student.room,16),seat:text(out.student.seat,4),code:text(out.student.code??"",20),id:text(out.student.id,64)};
+   else out.student=null;
+   const flag=v=>typeof v==="boolean"?v:undefined;
+   out.tasks=out.tasks.filter(t=>t&&typeof t==="object").map(t=>({...t,title:text(t.title,80),hints:num(t.hints),completed:!!t.completed,
+     questions:(Array.isArray(t.questions)?t.questions:[]).filter(q=>q&&typeof q==="object").map(q=>({...q,attempts:num(q.attempts),hints:num(q.hints),completed:!!q.completed,firstTry:flag(q.firstTry)}))}));
+   return out;
+ }
+ async function pullRecords(){
+   const res=await fetch("/api/records",{cache:"no-store"});
+   if(!res.ok)return message("讀不到全班紀錄。請確認是用教師電腦的 127.0.0.1 網址開啟。");
+   const rows=await res.json(),mine=new Map(data.map(r=>[r.id,r]));
+   let added=0,updated=0;
+   for(const raw of Array.isArray(rows)?rows:[]){
+     const r=cleanRecord(raw);if(!r)continue;
+     const old=mine.get(r.id);
+     // 老師在這臺電腦寫的評語要保留。
+     if(old?.journal?.review&&r.journal&&!r.journal.review)r.journal={...r.journal,review:old.journal.review,reviewedAt:old.journal.reviewedAt};
+     if(old&&JSON.stringify(old)===JSON.stringify(r))continue;
+     await put(r);old?updated++:added++;
+   }
+   data=await records();list(listTab==="mistakes"?"mistakes":"records");
+   message("讀到全班紀錄：新增 "+added+" 筆，更新 "+updated+" 筆。可以用上面的篩選和 CSV 匯出。",true);
+ }
+ async function pushRoster(){
+   const roster={classroom:!!settings.classroom,classes:settings.classes.map(c=>({name:c.name,g:c.g,people:c.people.map(p=>({seat:p.seat,code:p.code,id:p.id}))}))};
+   const res=await fetch("/api/roster",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(roster)});
+   if(!res.ok)return message("名冊沒有上傳成功。請確認是用教師電腦的 127.0.0.1 網址開啟，分享視窗也還開著。");
+   message("已上傳 "+roster.classes.length+" 個班級的名冊。學生報到時會使用這份名冊"+(roster.classroom?"。":"，目前為自由練習。"),true);
+ }
+ const teacherApi=()=>serverApi&&onTeacherPC;
  function identity(g){
    return student?"class_"+student.id:"free_"+g;
  }
@@ -151,7 +261,7 @@ window.createClassroom=function({levels,stations,hasSound}){
    if(!report.id)Object.assign(report,{id:key(),student,started:new Date().toISOString(),mode:"tour",activity:"四方探索"});
    report.date=new Date().toISOString();
    const snapshot=structuredClone(report);
-   pending=pending.then(()=>put(snapshot)).catch(onError);
+   pending=pending.then(()=>put(snapshot)).then(()=>queue(snapshot.id)).catch(onError);
  }
  function save(report,onError){
    Object.assign(report,run);
@@ -160,7 +270,7 @@ window.createClassroom=function({levels,stations,hasSound}){
      else latest=report;
    }
    const snapshot=structuredClone(report);
-   pending=pending.then(()=>put(snapshot)).catch(()=>onError(snapshot.id));
+   pending=pending.then(()=>put(snapshot)).then(()=>queue(snapshot.id)).catch(()=>onError(snapshot.id));
  }
  function write(next){
    localStorage.setItem(configKey,JSON.stringify(next));settings=next;
@@ -176,8 +286,11 @@ window.createClassroom=function({levels,stations,hasSound}){
    if(!root.open)root.showModal();
    root.scrollTop=0;$("#class-heading").focus({preventScroll:true});
  }
- function login(callback){
+ async function login(callback){
    afterLogin=callback;settings=config();student=latest=lastPatrol=null;
+   // 教室分享時先向教師電腦取名冊，取不到就沿用本機名冊。
+   const remote=await fetchRoster();
+   if(remote&&remote.classes.length)settings={...settings,classes:remote.classes};
    page("login","今天誰來值勤？",select("room","班級",settings.classes.map((c,i)=>[i,c.name+"　"+levels[c.g]]))+
      '<div class="fields">'+textField("seat","座號","","inputmode=numeric maxlength=3")+textField("code","學生代號","","type=password maxlength=20")+'</div><p>請輸入老師給你的代號。練習結束後記得返回首頁。</p>',button("join","確認報到　→","main"));
  }
@@ -257,7 +370,7 @@ window.createClassroom=function({levels,stations,hasSound}){
      textField("class-name","班級",c?.name,"maxlength=16 placeholder=三年甲班")+select("class-grade","學習年級",grades,c?.g??1)+'</div>'+
      '<label>每行一位學生，填寫座號和代號<textarea id="roster" rows="6" placeholder="1, A01&#10;2, A02&#10;3, A03">'+(c?c.people.map(p=>p.seat+", "+esc(p.code)).join("\n"):"")+'</textarea></label>'+
      '<p>可以從試算表貼上兩欄，或用空格、逗號分開。請用代號，避免輸入姓名。移除或更換代號後，舊紀錄只供老師查詢。</p>'+
-     '<label class="tick"><input id="enable-class" type="checkbox" '+(settings.classroom||!settings.classes.length?"checked":"")+'> 啟用班級報到</label></div></div>',button("saveclass","儲存名冊","main"));
+     '<label class="tick"><input id="enable-class" type="checkbox" '+(settings.classroom||!settings.classes.length?"checked":"")+'> 啟用班級報到</label></div></div>',(teacherApi()?button("pushroster","上傳名冊到分享伺服器"):"")+button("saveclass","儲存名冊","main"));
  }
  function saveClass(){
    const name=$("#class-name").value.trim(),g=Number($("#class-grade").value);
@@ -293,7 +406,7 @@ window.createClassroom=function({levels,stations,hasSound}){
    page(tab,mistakes?"錯題追蹤":"班級學習紀錄",
      '<div class="filters">'+pick("group","班級",groups)+pick("grade","年級",levels)+pick("activity","活動",["月臺值勤","站內巡檢","四方探索"])+pick("status","進度",["已完成","未完成","待評閱","已評閱"])+
      textField("term","搜尋",filter.term,"placeholder=座號或代號")+button("clear","清除篩選")+'</div><div id="filtered"></div>',
-     '<span>匯出目前篩選的紀錄</span>'+button("csvErrors","錯題 CSV")+button("csv","成績 CSV","main"));
+     '<span>匯出目前篩選的紀錄</span>'+(teacherApi()?button("pullrecords","讀取全班紀錄"):"")+button("csvErrors","錯題 CSV")+button("csv","成績 CSV","main"));
    filterView();
  }
  function filterView(){
@@ -435,6 +548,8 @@ window.createClassroom=function({levels,stations,hasSound}){
     case "detail":return detail(data[i]);
     case "mark":return mark();
     case "csv":case "csvErrors":return exportCSV(action==="csvErrors");
+    case "pullrecords":return teacherApi()&&pullRecords();
+    case "pushroster":return teacherApi()&&pushRoster();
     case "bank":return bankPage();
     case "import":return importPage();
     case "use":return editor(-1,source[i]);
@@ -470,7 +585,8 @@ window.createClassroom=function({levels,stations,hasSound}){
  root.addEventListener("cancel",e=>{e.preventDefault();exit()});
  const hub=document.getElementById("teacher-hub");if(hub)hub.onclick=teacher;
  return {login,begin,beginPatrol,save,saveTour,identity,teacher,
-   get needsLogin(){return config().classroom&&!student},
+   // 教師電腦上傳過名冊時，是否要報到依教師電腦的設定。
+   get needsLogin(){return (serverRoster?serverRoster.classroom===true:config().classroom)&&!student},
    get student(){return student},
    get latest(){return latest},
    get lastPatrol(){return lastPatrol},

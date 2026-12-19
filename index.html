@@ -827,6 +827,8 @@
     .title-kicker span:before{content:"";height:1px;width:4.3em;background:#e5ae65}
     .title-menu{margin-top:clamp(28px,7vh,90px);width:clamp(288px,25vw,418px);max-width:85vw;display:grid;gap:6px}
     #title-page .title-menu button{display:flex;align-items:center;gap:17px;text-align:left;padding:12px 18px;font-weight:550;letter-spacing:.11em;font-size:clamp(16px,1.24vw,24px);border-radius:4px}
+    #title-page .title-menu button[hidden]{display:none}
+    .plan-meta.plan-tip{color:#b45309}
     #title-page .title-menu svg{width:1.18em;height:1.18em}
     #title-page #play-shift{background:#ffcf81;color:#101c26;font-size:clamp(18px,1.55vw,28px);font-weight:750;padding:16px 18px;margin-bottom:6px;box-shadow:0 3px 22px #0c0f1840}
     #play-shift small{font-size:.65em;letter-spacing:.06em;font-weight:600;margin-left:auto}
@@ -996,6 +998,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5V21H19V5H16M9 3H15V7H9ZM8.5 13L11 15.5L15.5 11"/></svg>
             <span>站內巡檢<small>改錯字・逛車站・探索集章</small></span>
           </button>
+          <button id="show-challenge" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8Q3 6 5 6H8L9.5 4H14.5L16 6H19Q21 6 21 8V18Q21 20 19 20H5Q3 20 3 18Z"/><circle cx="12" cy="13" r="3.8"/></svg>
+            <span>進階挑戰<small>拍照挑戰</small></span>
+          </button>
           <button id="show-guide" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9 9Q9 6.5 12 6.5C16 6.5 16 10 13 12Q12 12.5 12 14M12 17H12.1"/></svg>
             操作說明
@@ -1020,7 +1026,8 @@
       <div class="guide-content">
         <h2 id="guide-heading">操作說明</h2>
         <strong>月臺值勤</strong><p>選擇年級後聽站長說明。自動帶路會送你到每個地點，點下方的任務名稱就能答題。每題都有三個提示，按筆記本可以重看線索。自由移動時靠近金色標記按 E 或「互動」，按 B 翻筆記。</p>
-        <strong>站內巡檢</strong><p>選「六站巡檢」校對告示，改好錯字並回答旅客的問題。選「四方探索」可從大廳走到候車區、捷運轉乘區、站前廣場和商店街。按「全站地圖」或 P 選方向，自己走或請站員帶路，答對各區的問題就能集章。</p>
+        <strong>站內巡檢</strong><p>點站內巡檢就開始六站巡檢，校對告示、改好錯字並回答旅客的問題。完成某些站後，全站地圖上相鄰區域的探索章會亮起，可以去集章，也可以繼續巡檢。</p>
+        <strong>進階挑戰</strong><p>拍照挑戰，適合中、高年級。用平板建議先玩第 1 關。</p>
         <strong>電腦與觸控</strong><p>WASD 移動，滑鼠轉向，Shift 快走，M 切換廣播，Esc 暫停。觸控裝置使用左側搖桿，拖曳畫面轉向，按右側按鈕互動。</p>
         <button type="button" id="guide-dismiss">返回首頁</button>
       </div>
@@ -7082,7 +7089,7 @@
                 <span class="plan-badge">第 ${lv.id} 關</span>
                 <div class="plan-info">
                   <div class="plan-title">${lv.name}${lv.hardRule ? '<span class="plan-chip">含合格牌</span>' : ""}</div>
-                  <div class="plan-meta">${shortMeta[idx] || lv.desc}</div>
+                  <div class="plan-meta">${shortMeta[idx] || lv.desc}</div>${idx>0&&window.STATION_PERF?.touchDevice?'<div class="plan-meta plan-tip">建議在電腦上挑戰</div>':""}
                 </div>
               </div>
               <div class="plan-right">
@@ -7253,7 +7260,14 @@
       const titlePage=document.getElementById("title-page");
       const titleMenu=titlePage.querySelector(".title-wrap");
       const guide=document.getElementById("title-guide");
-      const titleButtons=Array.from(titlePage.querySelectorAll("nav button,#join-ticket")).filter(b=>!b.hidden);
+      // 「進階挑戰」可能隱藏，方向鍵選單每次依目前看得到的按鈕計算。
+      const titleList=()=>Array.from(titlePage.querySelectorAll("nav button,#join-ticket")).filter(b=>!b.hidden);
+      const challengeBtn=document.getElementById("show-challenge");
+      function syncChallenge(){challengeBtn.hidden=!!school.hideChallenge}
+      function openChallenge(){
+        titlePage.hidden=true;openStartMenu();selectControlMode("easy");
+        document.querySelector("#start-modal .start-card").scrollTop=0;
+      }
       const titleAudio=document.getElementById("title-audio");
       function syncAudio(){
         titleAudio.setAttribute("aria-pressed",String(!SoundFX.paMuted));
@@ -7271,7 +7285,7 @@
         HUD.root.classList.remove("active");
         HUD.touchControls.classList.remove("active");HUD.easyNav.classList.remove("active");
         document.body.classList.remove("touch-mode");
-        syncAudio();
+        syncAudio();syncChallenge();
         titlePage.hidden=false;
         titlePage.scrollTop=0;
       }
@@ -7284,9 +7298,10 @@
         syncAudio();
         if(!SoundFX.paMuted) SoundFX.playStationChime();
       };
-      titleButtons[0].onclick=()=>school.pick();
-      titleButtons[1].onclick=()=>school.patrol();
-      titleButtons[2].onclick=()=>setGuide(true);
+      document.getElementById("play-shift").onclick=()=>school.pick();
+      document.getElementById("show-plans").onclick=()=>school.patrol();
+      challengeBtn.onclick=openChallenge;
+      document.getElementById("show-guide").onclick=()=>setGuide(true);
       document.getElementById("guide-dismiss").onclick=()=>setGuide(false);
       document.getElementById("menu-home").onclick=showTitle;
       window.addEventListener("keydown",e=>{
@@ -7296,7 +7311,7 @@
         }
         if(document.querySelector("dialog[open]"))return;
         if(!guide.hidden){if(e.key==="Escape")setGuide(false);return;}
-        const idx=titleButtons.indexOf(document.activeElement);
+        const titleButtons=titleList(),idx=titleButtons.indexOf(document.activeElement);
         if(["ArrowUp","ArrowDown"].includes(e.key)){
           e.preventDefault();
           titleButtons[idx<0?0:(idx+titleButtons.length+(e.key==="ArrowUp"?-1:1))%titleButtons.length].focus();
@@ -8364,10 +8379,8 @@
 
 
       const school=createSchoolGame({
-        classic(){
-          titlePage.hidden=true;openStartMenu();selectControlMode("easy");
-          document.querySelector("#start-modal .start-card").scrollTop=0;
-        },
+        classic:openChallenge,
+        toast:msg=>showToast(msg,"success",4200),
         startPatrol(lessons,mode,explore){
           const last=state.selectedMode;
           document.body.classList.add("in-patrol");
@@ -8498,6 +8511,7 @@
           if(state.mode==="fps"&&!document.pointerLockElement)requestLock();
         }
       });
+      syncChallenge();
       enhanceHall();
       groupFloors();
       animate();

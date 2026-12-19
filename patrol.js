@@ -133,7 +133,11 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    game.targetPatrol(index,true,true);
    field();
  }
- const tour=window.createWingTour({game,room,levels,prefs,btn,paint,dialog,bar,zh,close,speak,settings,adjust,shuffled,
+ // 四方探索是支線：完成這幾站後，全站地圖上相鄰區域的探索章會亮起（沒亮的區域仍可前往）。
+ // 站別索引 → [區域編號, 方向]：售票處→北、轉乘口→東、禮品店→西、服務台→南。
+ const LIGHT={0:[0,"北"],2:[1,"東"],4:[3,"西"],5:[2,"南"]};
+ const lit=()=>new Set(Object.entries(LIGHT).filter(([i])=>report?.tasks[i]?.completed).map(([,v])=>v[0]));
+ const tour=window.createWingTour({game,room,levels,prefs,btn,paint,dialog,bar,zh,close,speak,settings,adjust,shuffled,lit,
    back(keepPosition=false){
      if(keepPosition)return field();
      if(!started)beginRoute();
@@ -295,7 +299,9 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    if(!q.completed)return;
    if(qIndex===task().questions.length-1&&task().questions.every(r=>r.completed)){
      task().completed=true;game.approvePatrol(index);
-     record();return field();
+     record();field();
+     if(LIGHT[index])game.toast(LIGHT[index][1]+"通道的探索章亮起了，想去的話打開全站地圖。");
+     return;
    }
    if(q.kind==="fix")selection=null;
    qIndex++;feedback="";expanded=false;dialog.scrollTop=0;exercise(true);

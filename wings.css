@@ -14,6 +14,9 @@
 #school .wing-plan .way1{grid-area:2/3}
 #school .wing-plan .way2{grid-area:3/2}
 #school .wing-plan .way3{grid-area:2/1}
+/* 六站巡檢完成相關站別後探索章亮起；沒亮的區域變淡，仍可點選。 */
+#school .wing-plan .way.dim{opacity:.5}
+#school .wing-plan .way.glow{box-shadow:0 0 0 3px #ffd27a,0 0 14px #f0b44a}
 #school .wing-plan .hub{grid-area:2/2;background:#143c50;color:#ffdf8e;border-color:#143c50}
 #school .wing-plan .way:before{content:"";position:absolute;background:var(--way)}
 #school .wing-plan :is(.way0,.way2):before{width:7px;height:20px;left:calc(50% - 3.5px)}

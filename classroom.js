@@ -417,8 +417,10 @@ window.createClassroom=function({levels,stations,hasSound}){
    write({...settings,classes:next,classroom:$("#enable-class").checked});activeClass=idx;classes();
    message("已儲存 "+name+" 共 "+people.length+" 人。"+(settings.classroom?"學生開啟遊戲時須報到。":"目前為自由練習。"),true);
  }
- function matches(){
-   return data.filter(r=>(!filter.activity||activity(r)===filter.activity)&&(!filter.group||(r.student?.room||"自由練習")===filter.group)&&(!filter.grade||r.grade===filter.grade)&&
+ function matches(exact=false){
+   // 篩選「站內巡檢」時，畫面上六站巡檢和四方探索的紀錄一起列出（統計分開並排）；CSV 照舊只匯出所選活動。
+   const fits=r=>!filter.activity||activity(r)===filter.activity||!exact&&filter.activity==="站內巡檢"&&activity(r)==="四方探索";
+   return data.filter(r=>fits(r)&&(!filter.group||(r.student?.room||"自由練習")===filter.group)&&(!filter.grade||r.grade===filter.grade)&&
      (!filter.term||r.student?.seat===normalizeSeat(filter.term)||r.student?.code.toLowerCase().includes(filter.term.toLowerCase()))&&
      (!filter.status||(filter.status==="已完成"?done(r):filter.status===status(r))));
  }
@@ -442,15 +444,18 @@ window.createClassroom=function({levels,stations,hasSound}){
    const total=rows.reduce((n,r)=>n+attempted(r).length,0);
    const stat=(n,t)=>'<div><b>'+n+'</b><span>'+t+'</span></div>';
    const cells=(r,values)=>'<tr>'+values.map((s,i)=>'<td data-col="'+headings[i]+'">'+esc(s)+'</td>').join("")+'<td>'+button("detail:"+data.indexOf(r),"查看")+'</td></tr>';
-   const stats='<div class="stats">'+stat(rows.length,"值勤次數")+stat(rows.filter(done).length,"完成活動")+stat(total?Math.round((total-errors.length)*100/total)+"%":"—","首次答對率")+stat(errors.length,"曾答錯的題次")+stat(rows.filter(r=>status(r)==="待評閱").length,"待評閱")+'</div>';
+   const statBlock=(rs,err,all)=>'<div class="stats">'+stat(rs.length,"值勤次數")+stat(rs.filter(done).length,"完成活動")+stat(all?Math.round((all-err.length)*100/all)+"%":"—","首次答對率")+stat(err.length,"曾答錯的題次")+stat(rs.filter(r=>status(r)==="待評閱").length,"待評閱")+'</div>';
+   const part=name=>{const rs=rows.filter(r=>activity(r)===name);return '<div><h4>'+(name==="站內巡檢"?"六站巡檢":name)+'</h4>'+statBlock(rs,missed(rs),rs.reduce((n,r)=>n+attempted(r).length,0))+'</div>'};
+   const stats=filter.activity==="站內巡檢"?'<div class="stats-pair">'+part("站內巡檢")+part("四方探索")+'</div>':statBlock(rows,errors,total);
    const headings=bad?["學生","活動","任務","題目","第一次回答","正解",""]:["學生","活動","報到時間","年級","完成","首次答對","提示","狀態",""];
    const body=bad?errors.map(({r,i,q})=>cells(r,[label(r),activityLabel(r),i+1+" · "+q.skill,q.prompt||"舊版未記錄",q.errors?.[0]||"未記錄",q.solution||"未記錄"])):
      rows.map(r=>cells(r,[label(r),activityLabel(r),fmt(r.started||r.date),r.grade,r.tasks.filter(t=>t.completed).length+"/"+r.tasks.length,score(r)+"　"+rate(r),hints(r),status(r)]));
    $("#filtered").innerHTML=stats+(body.length?'<div class="scroll"><table><thead><tr>'+headings.map(t=>'<th>'+t+'</th>').join("")+'</tr></thead><tbody>'+body.join("")+'</tbody></table></div>':
      empty(data.length?(bad&&rows.length?"這些練習沒有錯題。":"沒有符合條件的紀錄。"):"學生開始值勤後，這裡會依報到順序列出每一次練習。"))+
      '<p>答對率只計已作答的客觀題。每題首次選錯只計一次，進入「查看」可讀取每次錯答和日誌。</p>';
-   root.querySelectorAll('[data-cmd="csv"]').forEach(b=>b.disabled=!rows.length);
-   $('[data-cmd="csvErrors"]').disabled=!errors.length;
+   const exported=matches(true);
+   root.querySelectorAll('[data-cmd="csv"]').forEach(b=>b.disabled=!exported.length);
+   $('[data-cmd="csvErrors"]').disabled=!missed(exported).length;
  }
  function detail(r){
    selected=r;
@@ -476,7 +481,7 @@ window.createClassroom=function({levels,stations,hasSound}){
    data[data.indexOf(r)]=next;detail(next);message("已儲存。學生可從「查看上次成果」閱讀這次回饋。",true);
  }
  function exportCSV(bad){
-   const rows=matches();
+   const rows=matches(true);
    const head=["班級","座號","代號","年級","報到時間","紀錄編號","目的地","車次","活動","巡檢題組"];
    const fields=r=>[r.student?.room||"自由練習",r.student?.seat,r.student?.code,r.grade,new Date(r.started||r.date).toLocaleString("zh-TW"),r.id,r.service?.to||r.ticket?.to,r.service?.train||r.ticket?.train,activity(r),r.patrolSet];
    const table=bad?[[...head,"任務","能力","題號","線索","題目","錯答順序","正解","解析","嘗試次數","提示次數","已答對"],

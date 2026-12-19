@@ -294,6 +294,10 @@ function quality(){
     (perf.choice==="auto"?"（自動判斷）":"")+(pending?"。新的選擇在重新整理後生效。":"。")+'</p>';
 }
 function heading(){return "國語情境學習　/　"+levels[grade]}
+// 首頁的「進階挑戰」依這臺裝置最近一次選的年級決定要不要顯示。
+const gradeKey="tpe_last_grade_v1";
+function rememberGrade(g){try{localStorage.setItem(gradeKey,String(g))}catch{}}
+function lastGrade(){try{return localStorage.getItem(gradeKey)}catch{return null}}
 function openTrack(isHall){hall=isHall;patrol.chooseSet(null);pick()}
 function adjust(cmd){
   if(cmd==="auto")auto=!auto;
@@ -313,7 +317,7 @@ function adjust(cmd){
 function pick(){
   if(room.needsLogin){
     close();
-    return room.login(g=>{grade=g;auto=ruby=g===0;rate=g===0?.85:1;if(!modeChosen)mode=defaultMode(g);pick()});
+    return room.login(g=>{grade=g;rememberGrade(g);auto=ruby=g===0;rate=g===0?.85:1;if(!modeChosen)mode=defaultMode(g);pick()});
   }
   page="pick";
   const descriptions=hall?["找錯字，讀懂短句","讀懂順序和原因","比較通知，判斷條件"]:["讀短句，找關鍵詞","比較線索，理解前後文","整合資訊，推論語意"];
@@ -322,7 +326,7 @@ function pick(){
     (room.student?'<div class="clue">'+book.escape(room.student.room)+'　'+room.student.seat+' 號　·　'+levels[grade]+'</div>':'<h3>選擇年級</h3><div class="grades">'+levels.map((l,i)=>btn("grade"+i,'<small>'+["一、二年級","三、四年級","五、六年級"][i]+'</small><b>'+l+'</b><span>'+descriptions[i]+'</span>',"grade",'aria-pressed="'+(grade===i)+'"')).join("")+
     '</div>')+(hall?patrol.setMenu():"")+'<h3>閱讀設定</h3>'+settings()+quality()+'<h3>移動方式</h3><div class="options">'+modes.map((m,i)=>btn("mode"+i,m,"",'aria-pressed="'+(["guide","fps","touch"][i]===mode)+'"')).join("")+
     '</div><p class="fine">'+({guide:"自動到達任務地點，點一下就能開始。",fps:"用 WASD 移動，滑鼠轉向，靠近金色標記按 E。",touch:"使用左側搖桿移動，滑動畫面轉向，靠近金色標記按「互動」。"}[mode])+'</p>',
-    btn("home",room.student?"登出":"返回首頁")+(hall&&!room.student?btn("classic","拍照挑戰"):"")+((hall?patrol.last():lastReport())?btn("history","查看上次成果"):"")+(hall?btn("explore","四方探索","explore-entry"):"")+btn("intro",hall?"六站巡檢　→":"聽站長說明　→","primary"),"臺北車站　/　國語情境學習");
+    btn("home",room.student?"登出":"返回首頁")+((hall?patrol.last():lastReport())?btn("history","查看上次成果"):"")+btn("intro",hall?"六站巡檢　→":"聽站長說明　→","primary"),"臺北車站　/　國語情境學習");
 }
 function welcome(){
   page="intro";
@@ -1008,7 +1012,7 @@ function dispatch(cmd){
   }
   if(cmd==="ask")return game.interact();
   const n=Number(cmd.slice(-1));
-  if(!room.student&&cmd.startsWith("grade")){if(hall)patrol.chooseSet(null);grade=n;auto=ruby=grade===0;rate=grade===0 ? .85 : 1;if(!modeChosen)mode=defaultMode(grade)}
+  if(!room.student&&cmd.startsWith("grade")){if(hall)patrol.chooseSet(null);grade=n;rememberGrade(n);auto=ruby=grade===0;rate=grade===0 ? .85 : 1;if(!modeChosen)mode=defaultMode(grade)}
   if(cmd.startsWith("mode")){mode=["guide","fps","touch"][n];modeChosen=true}
   adjust(cmd);
   if(page==="pick"||cmd==="pick"){archive=false;return pick()}
@@ -1138,6 +1142,8 @@ return {pick:()=>openTrack(false),patrol:()=>openTrack(true),hallAction:patrol.d
   get lostItems(){return search.items},
   get collected(){return search.bag?.id},
   get level(){return grade},
+  // 班級報到模式或這臺裝置最近一次選低年級時，首頁不顯示進階挑戰。
+  get hideChallenge(){return room.needsLogin||lastGrade()==="0"},
   get stop(){return verifiedPlatform},
   get direction(){return directions[grade]},
   solved:i=>active&&i===step&&completed(mission())&&(i<4||!!search.bag)&&!!(i===0?recordedPA:i===1?ticket:verifiedPlatform),

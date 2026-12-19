@@ -660,7 +660,7 @@ const questions=[
   ["收據為 A 區 12 號。寄物服務臺開放至晚上八點，七點半起停止寄放，已寄物的旅客仍可憑收據取件。","現在晚上七點四十分，我可以取回書包，再寄放外套嗎？",["可以出示收據取回書包，不能再寄放外套。","還沒到八點，兩件事都能辦。","已過七點半，兩件事都不能辦。"],"「停止寄放」只限制新寄物，取件服務仍開放。"]
  ]
 ];
-window.createWingTour=function({game,room,levels,prefs,btn,paint,dialog,bar,zh,close,speak,settings,adjust,shuffled,back}){
+window.createWingTour=function({game,room,levels,prefs,btn,paint,dialog,bar,zh,close,speak,settings,adjust,shuffled,back,lit}){
   let sheet,chosen=0,stage="",wrong="",speech="",expanded=false,failed=false;
   const world=()=>game.wings;
   function reset(){
@@ -677,14 +677,16 @@ window.createWingTour=function({game,room,levels,prefs,btn,paint,dialog,bar,zh,c
   }
   function map(){
     game.pause();if(!sheet)begin();
+    // 六站巡檢完成相關站別後，該區的探索章亮起；沒亮的區域變淡，但仍可選。
+    const glow=lit?lit():null,on=w=>!glow||glow.has(w.id)||world().stamps.has(w.id);
     if(stage!=="map"){
       const current=world().target||world().area;
-      chosen=current&&!world().stamps.has(current.id)?current.id:routes.find(r=>!world().stamps.has(r.id))?.id??current?.id??0;
+      chosen=current&&!world().stamps.has(current.id)?current.id:(routes.find(r=>!world().stamps.has(r.id)&&on(r))||routes.find(r=>!world().stamps.has(r.id)))?.id??current?.id??0;
     }
     stage="map";
     const r=routes[chosen],n=world().stamps.size;
     const legend=routes.map(w=>btn("side"+w.id,'<span>'+w.dir+'　'+w.code+'</span><b>'+w.title+'</b><small>'+
-       (world().stamps.has(w.id)?"✓ 已集章":w.label)+'</small>',"way way"+w.id,
+       (world().stamps.has(w.id)?"✓ 已集章":w.label)+'</small>',"way way"+w.id+(on(w)?glow&&!world().stamps.has(w.id)?" glow":"":" dim"),
        'style="--way:'+w.color+'" aria-pressed="'+(chosen===w.id)+'"')).join("");
     const mode=prefs().mode;
     const how=mode==="fps"?"WASD 移動，滑鼠轉向，按 E 互動、P 看地圖。":"用左側搖桿或 WASD 移動，拖動畫面轉向。";

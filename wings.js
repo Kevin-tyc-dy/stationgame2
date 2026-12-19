@@ -663,6 +663,8 @@ const questions=[
 window.createWingTour=function({game,room,levels,prefs,btn,paint,dialog,bar,zh,close,speak,settings,adjust,shuffled,back,lit}){
   let sheet,chosen=0,stage="",wrong="",speech="",expanded=false,failed=false;
   const world=()=>game.wings;
+  // 低年級在平板、手機上只用自動帶路，不顯示「自己走」和搖桿操作說明。
+  const junior=()=>prefs().grade===0&&!!window.STATION_PERF?.touchDevice;
   function reset(){
     sheet=null;stage="";chosen=0;failed=false;wrong="";expanded=false;
   }
@@ -689,18 +691,18 @@ window.createWingTour=function({game,room,levels,prefs,btn,paint,dialog,bar,zh,c
        (world().stamps.has(w.id)?"✓ 已集章":w.label)+'</small>',"way way"+w.id+(on(w)?glow&&!world().stamps.has(w.id)?" glow":"":" dim"),
        'style="--way:'+w.color+'" aria-pressed="'+(chosen===w.id)+'"')).join("");
     const mode=prefs().mode;
-    const how=mode==="fps"?"WASD 移動，滑鼠轉向，按 E 互動、P 看地圖。":"用左側搖桿或 WASD 移動，拖動畫面轉向。";
+    const how=junior()?"":mode==="fps"?"WASD 移動，滑鼠轉向，按 E 互動、P 看地圖。":"用左側搖桿或 WASD 移動，拖動畫面轉向。";
     paint("全站地圖",'<div class="wing-plan">'+legend+
       btn("center","<b>中央大廳</b><small>回到起點</small>","hub")+'</div>'+
       '<div class="wing-tip"><b style="color:'+r.color+'">'+r.dir+'通道</b>　'+r.prompt+'</div>'+
       '<p class="fine">選好方向，沿箭頭走或讓站員帶路。'+how+'每區可集一枚章，順序不限。</p>',
-      btn("dismiss","回現場")+btn("six","六站巡檢")+btn("walk","自己走",mode==="guide"?"":"primary")+
+      btn("dismiss","回現場")+btn("six","六站巡檢")+(junior()?"":btn("walk","自己走",mode==="guide"?"":"primary"))+
       btn("ride","自動帶路",mode==="guide"?"primary":""),"四方探索　/　"+world().location+"　/　"+n+" 枚章"+(n===4?"　全部集齊！":""));
     dialog.classList.add("wing-dialog");dialog.scrollTop=0;
   }
   function field(){
     close();stage="walk";bar.hidden=false;
-    bar.innerHTML=btn("quit","離開")+btn("map","全站地圖"+(prefs().mode==="fps"?" [P]":""))+
+    bar.innerHTML=junior()?btn("map","全站地圖")+btn("ask","選擇方向","primary"):btn("quit","離開")+btn("map","全站地圖"+(prefs().mode==="fps"?" [P]":""))+
       btn("center","回大廳")+btn("ask","選擇方向","primary");
     game.resumeTour(prefs().mode);
   }
@@ -744,7 +746,7 @@ window.createWingTour=function({game,room,levels,prefs,btn,paint,dialog,bar,zh,c
     }
     if(stage==="map"){
       if(cmd.startsWith("side")){chosen=Number(cmd.slice(4));return map()}
-      if(cmd==="walk"||cmd==="ride")return enter(chosen,cmd==="ride");
+      if(cmd==="walk"||cmd==="ride")return enter(chosen,cmd==="ride"||junior());
     }
     if(stage!=="sign")return;
     if(cmd==="read")return speak(speech);

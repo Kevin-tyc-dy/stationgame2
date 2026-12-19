@@ -425,3 +425,8 @@ body.touch-mode:is(.in-patrol,.on-duty) #lesson-bar .primary{margin-left:0;font-
 @media(max-width:700px) and (min-height:511px){
   body.touch-mode:is(.in-patrol,.on-duty):not(.school-guided) #lesson-bar:not([hidden]){bottom:auto;top:calc(64px + env(safe-area-inset-top));max-width:96vw}
 }
+/* 低年級在平板、手機上：固定自動帶路，搖桿、轉向提示、小地圖和右上角按鈕都隱藏，只留功能列的任務按鈕、筆記本和閱讀設定。 */
+.junior-touch:is(.on-duty,.in-patrol) :is(#touch-controls,#controls-hint,#minimap-wrap,#compass-bar,#reticle-wrap,#easy-nav,.hud-actions){display:none!important}
+body.junior-touch:is(.on-duty,.in-patrol) #lesson-bar:not([hidden]){top:auto!important;bottom:calc(22px + env(safe-area-inset-bottom))!important;max-width:96vw!important}
+/* 觸控裝置上的主要按鈕高度至少 56 px。 */
+html.touch-device :is(#lesson-bar button,#school footer button,#school .choices button,#school .options button,#title-page .title-menu button){min-height:56px}

@@ -164,6 +164,9 @@ let hall=false;
 // 移動方式預設：低年級一律自動帶路；中、高年級在平板手機用平板觸控，電腦用自動帶路。學生自己選過就照學生的選擇。
 const touchDevice=!!(window.STATION_PERF&&window.STATION_PERF.touchDevice);
 const defaultMode=g=>g>0&&touchDevice?"touch":"guide";
+// 低年級在平板、手機上固定自動帶路，畫面只留任務按鈕、筆記本和閱讀設定（搖桿和轉向提示都隱藏）。
+const junior=()=>grade===0&&touchDevice;
+document.documentElement.classList.toggle("touch-device",touchDevice);
 let modeChosen=false;
 let grade=0, mode="guide", auto=true, ruby=true, rate=.85, large=false;
 let step=0, page="", previous="", answers=[], active=false, stored=true;
@@ -320,12 +323,14 @@ function pick(){
     return room.login(g=>{grade=g;rememberGrade(g);auto=ruby=g===0;rate=g===0?.85:1;if(!modeChosen)mode=defaultMode(g);pick()});
   }
   page="pick";
+  if(junior())mode="guide";
+  document.body.classList.toggle("junior-touch",junior());
   const descriptions=hall?["找錯字，讀懂短句","讀懂順序和原因","比較通知，判斷條件"]:["讀短句，找關鍵詞","比較線索，理解前後文","整合資訊，推論語意"];
   const modes=["自動帶路","鍵盤滑鼠","平板觸控"];
   paint(hall?"站內巡檢":"月臺值勤",
     (room.student?'<div class="clue">'+book.escape(room.student.room)+'　'+room.student.seat+' 號　·　'+levels[grade]+'</div>':'<h3>選擇年級</h3><div class="grades">'+levels.map((l,i)=>btn("grade"+i,'<small>'+["一、二年級","三、四年級","五、六年級"][i]+'</small><b>'+l+'</b><span>'+descriptions[i]+'</span>',"grade",'aria-pressed="'+(grade===i)+'"')).join("")+
-    '</div>')+(hall?patrol.setMenu():"")+'<h3>閱讀設定</h3>'+settings()+quality()+'<h3>移動方式</h3><div class="options">'+modes.map((m,i)=>btn("mode"+i,m,"",'aria-pressed="'+(["guide","fps","touch"][i]===mode)+'"')).join("")+
-    '</div><p class="fine">'+({guide:"自動到達任務地點，點一下就能開始。",fps:"用 WASD 移動，滑鼠轉向，靠近金色標記按 E。",touch:"使用左側搖桿移動，滑動畫面轉向，靠近金色標記按「互動」。"}[mode])+'</p>',
+    '</div>')+(hall?patrol.setMenu():"")+'<h3>閱讀設定</h3>'+settings()+quality()+(junior()?'<h3>移動方式</h3>':'<h3>移動方式</h3><div class="options">'+modes.map((m,i)=>btn("mode"+i,m,"",'aria-pressed="'+(["guide","fps","touch"][i]===mode)+'"')).join("")+'</div>')+
+    '<p class="fine">'+({guide:"自動到達任務地點，點一下就能開始。",fps:"用 WASD 移動，滑鼠轉向，靠近金色標記按 E。",touch:"使用左側搖桿移動，滑動畫面轉向，靠近金色標記按「互動」。"}[mode])+'</p>',
     btn("home",room.student?"登出":"返回首頁")+((hall?patrol.last():lastReport())?btn("history","查看上次成果"):"")+btn("intro",hall?"六站巡檢　→":"聽站長說明　→","primary"),"臺北車站　/　國語情境學習");
 }
 function welcome(){
@@ -409,7 +414,7 @@ function fieldControls(){
   const finding=inSearch();
   document.body.classList.toggle("finding",finding);
   const keys=mode==="fps";
-  const controls=btn("quit","離開")+btn("notes","筆記本"+(keys?" [B]":""));
+  const controls=junior()?btn("notes","筆記本")+btn("readset","閱讀設定"):btn("quit","離開")+btn("notes","筆記本"+(keys?" [B]":""));
   if(finding){
     const zones=lost.zones.map((_,i)=>btn("zone"+(i+1),(i+1)+" 號柱","zone",'aria-pressed="'+(search.zone===i+1)+'"')).join("");
     bar.innerHTML=controls+btn("clue","線索"+(keys?" [Q]":""))+zones+btn("ask","檢查"+(keys?" [E]":""),"primary");
@@ -953,6 +958,12 @@ function ask(index){
 }
 function close(){silence();dialog.close()}
 function resume(){close();page=document.body.classList.contains("watch-train")?"train":"field";if(step===4)fieldControls();game.resume()}
+// 低年級平板的功能列沒有「離開」，放在閱讀設定頁。
+function readingPage(){
+  if(!dialog.open)game.pause();
+  page="readset";
+  paint("閱讀設定",settings(),btn("quit","離開")+btn("back","回月臺","primary"),heading());
+}
 function quit(){
   if(!dialog.open)game.pause();
   page="quit";
@@ -1003,6 +1014,7 @@ function dispatch(cmd){
   }
   if(cmd==="quit")return quit();
   if(cmd==="back")return resume();
+  if(cmd==="readset")return readingPage();
   if(cmd==="notes")return notes();
   if(cmd==="return"){
     if(previous==="end")return showResults();
@@ -1013,8 +1025,9 @@ function dispatch(cmd){
   if(cmd==="ask")return game.interact();
   const n=Number(cmd.slice(-1));
   if(!room.student&&cmd.startsWith("grade")){if(hall)patrol.chooseSet(null);grade=n;rememberGrade(n);auto=ruby=grade===0;rate=grade===0 ? .85 : 1;if(!modeChosen)mode=defaultMode(grade)}
-  if(cmd.startsWith("mode")){mode=["guide","fps","touch"][n];modeChosen=true}
+  if(cmd.startsWith("mode")&&!junior()){mode=["guide","fps","touch"][n];modeChosen=true}
   adjust(cmd);
+  if(page==="readset")return readingPage();
   if(page==="pick"||cmd==="pick"){archive=false;return pick()}
   if(page==="board"&&cmd.startsWith("choice")){
     entry().selected=[n];entry().wrong=false;openBoard();return;

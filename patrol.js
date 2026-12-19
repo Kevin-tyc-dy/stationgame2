@@ -136,6 +136,11 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
  // 四方探索是支線：完成這幾站後，全站地圖上相鄰區域的探索章會亮起（沒亮的區域仍可前往）。
  // 站別索引 → [區域編號, 方向]：售票處→北、轉乘口→東、禮品店→西、服務台→南。
  const LIGHT={0:[0,"北"],2:[1,"東"],4:[3,"西"],5:[2,"南"]};
+ // 低年級在平板、手機上：功能列只留任務按鈕、筆記本和閱讀設定，全站地圖改放在筆記本裡。
+ const junior=()=>prefs().grade===0&&!!window.STATION_PERF?.touchDevice;
+ function lightNote(i){
+   if(LIGHT[i])game.toast(LIGHT[i][1]+"通道的探索章亮起了，"+(junior()?"想去的話，打開筆記本裡的全站地圖。":"想去的話打開全站地圖。"));
+ }
  const lit=()=>new Set(Object.entries(LIGHT).filter(([i])=>report?.tasks[i]?.completed).map(([,v])=>v[0]));
  const tour=window.createWingTour({game,room,levels,prefs,btn,paint,dialog,bar,zh,close,speak,settings,adjust,shuffled,lit,
    back(keepPosition=false){
@@ -178,6 +183,7 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    const {mode}=prefs(),keys=mode==="fps",done=task().completed;
    const label=done?(index===5?"向站長交班":"前往"+stops[index+1][1]):"檢查"+stops[index][1];
    bar.hidden=false;
+   if(junior()){bar.innerHTML=btn("notes","筆記本")+btn("readset","閱讀設定")+btn("ask",label+"　→","primary");return game.resume()}
    bar.innerHTML=btn("quit","離開")+btn("map","全站地圖"+(keys?" [P]":""))+btn("notes","筆記本"+(keys?" [B]":""))+
      (!done&&mode!=="guide"?btn("locate","帶我去"+(keys?" [G]":"")):"")+
      btn("ask",label+(keys?" [E]":"　→"),"primary");
@@ -299,8 +305,10 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    if(!q.completed)return;
    if(qIndex===task().questions.length-1&&task().questions.every(r=>r.completed)){
      task().completed=true;game.approvePatrol(index);
-     record();field();
-     if(LIGHT[index])game.toast(LIGHT[index][1]+"通道的探索章亮起了，想去的話打開全站地圖。");
+     record();
+     // 低年級完成第 3 站後休息一下；選「下次再做」時，進度已由第 3 階段保存。
+     if(prefs().grade===0&&index===2&&count()<6)return restPage();
+     field();lightNote(index);
      return;
    }
    if(q.kind==="fix")selection=null;
@@ -325,7 +333,7 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    const line=count()===6?"六張告示都檢查好了，回去向站長交班吧！":"還要檢查"+stops[count()][2]+"的告示。";
    speech=line+report.tasks.filter(t=>t.completed).map(t=>t.title+"。"+t.sentence).join("");
    paint("站務筆記本",route(count())+'<div class="clue">'+zh(line)+'</div>'+entries(true),
-     btn("return",previous==="task"?"返回題目":"回現場","primary"),tag(),btn("read","聽一遍","headbtn"));
+     (junior()&&previous==="field"?btn("map","全站地圖"):"")+btn("return",previous==="task"?"返回題目":"回現場","primary"),tag(),btn("read","聽一遍","headbtn"));
    dialog.scrollTop=0;
  }
  function showReport(archive=false){
@@ -344,6 +352,15 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    game.stationMaster(dialog.querySelector("#portrait"),true);
    if(!archive&&prefs().auto)speak(comment,{guest:true});
  }
+ function restPage(){
+   game.pause();stage="rest";
+   paint("休息一下","<p>"+zh("你已經完成 3 站了。可以繼續巡檢，也可以下次再做。")+"</p>",btn("later","下次再做")+btn("goon","繼續","primary"),tag());
+ }
+ function readingPage(){
+   if(stage==="field")game.pause();
+   stage="readset";
+   paint("閱讀設定",settings(),btn("quit","離開")+btn("back","回現場","primary"),tag());
+ }
  function quit(){
    game.pause();stage="quit";
    paint("要離開巡檢嗎？","<p>"+(progressSaved&&count()<6?"進度已保存，下次報到可以從第 "+(count()+1)+" 站繼續。":"下次報到會從第一張告示開始。")+"</p>",btn("home","離開巡檢")+btn("back","繼續巡檢","primary"),tag());
@@ -353,9 +370,10 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
  }
  function dispatch(cmd){
    if(tour.active&&cmd!=="home"){silence();return tour.dispatch(cmd)}
-   if(cmd==="map"&&stage==="field")return tour.map();
+   if(cmd==="map"&&(stage==="field"||stage==="notes"&&junior()))return tour.map();
    if(cmd==="read")return speak(speech,{guest:stage==="result"||stage==="archive"||stage==="task"&&question().kind==="apply"&&!question().completed});
    silence();
+   if(cmd==="later")cmd="home";
    if(cmd==="home"||cmd==="again"||cmd==="pick"){
      reset();close();
      if(cmd==="home")room.logout();
@@ -370,6 +388,9 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    if(cmd==="back")return field();
    if(cmd==="notes")return notes();
    if(cmd==="return"){stage=previous;return stage==="task"?exercise():field()}
+   if(stage==="rest"&&cmd==="goon"){field();return lightNote(index)}
+   if(cmd==="readset")return readingPage();
+   if(stage==="readset"){adjust(cmd);return readingPage()}
    if(stage!=="task")return;
    if(cmd==="next")return next();
    if(cmd==="hint"){

@@ -98,6 +98,40 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    if(!room.student&&count()===6){
      try{localStorage.setItem(key(),JSON.stringify(report))}catch{stored=false}
    }
+   saveProgress();
+ }
+ // 中途離開保留進度：作答過才保存，交班完成就清除。巡檢前的告示照片不保存。
+ const TRIP="站內巡檢";
+ let progressSaved=false;
+ function saveProgress(){
+   if(!started||!report)return;
+   if(count()===6){room.clearProgress(TRIP,prefs().grade,routeId);progressSaved=false;return}
+   if(!report.tasks.some(t=>t.questions.some(q=>q.attempts||q.hints)))return;
+   progressSaved=room.saveProgress(TRIP,prefs().grade,routeId,{set:routeId,report,fixed:missions.map(m=>m.typos.filter(t=>t.fixed).map(t=>t.charIndex))});
+ }
+ // 上次離開時輪替已換到下一組，所以每個題組都找一次，取最近保存的那一份。
+ function saved(){
+   const g=prefs().grade,sets=bank[g];
+   return sets.map(t=>room.loadProgress(TRIP,g,t.id))
+     .filter(p=>p&&sets.some(t=>t.id===p.set)&&Array.isArray(p.fixed)&&Array.isArray(p.report?.tasks)&&p.report.tasks.length===6&&p.report.tasks.some(t=>!t.completed))
+     .sort((a,b)=>String(b.saved).localeCompare(String(a.saved)))[0]||null;
+ }
+ function forget(p){room.clearProgress(TRIP,prefs().grade,p.set)}
+ function continueRoute(p){
+   report=p.report;
+   missions.forEach((m,i)=>{
+     const fixed=p.fixed[i]||[];
+     m.typos.forEach(t=>{if(fixed.includes(t.charIndex)){t.fixed=true;game.repairPatrol(i,t)}});
+     if(report.tasks[i].completed)game.approvePatrol(i,true);
+   });
+   index=Math.max(0,report.tasks.findIndex(t=>!t.completed));
+   const rows=task().questions,open=rows.findIndex(q=>!q.completed);
+   qIndex=open<0?rows.length-1:open;
+   // 停在「動手改字」之前時，接回剛才找到的錯字。
+   if(rows[qIndex].kind==="fix")selection=current().typos.find(t=>!t.fixed&&t.wrongChar===rows[qIndex-1]?.solution)||current().typos.find(t=>!t.fixed)||null;
+   started=true;room.resumeRun(p.run);progressSaved=true;
+   game.targetPatrol(index,true,true);
+   field();
  }
  const tour=window.createWingTour({game,room,levels,prefs,btn,paint,dialog,bar,zh,close,speak,settings,adjust,shuffled,
    back(keepPosition=false){
@@ -116,9 +150,9 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    }
    record();
  }
- function start(explore=false){
+ function start(explore=false,resume=null){
    const {grade,mode}=prefs();
-   const set=selected();
+   const set=(resume&&bank[grade].find(t=>t.id===resume.set))||selected();
    const plan=set.stops.map(([rawText,edits],i)=>({
      rawText,spot:stops[i][0],signTitle:stops[i][3],
      typos:edits.map(([correctChar,options,hint,explanation])=>({correctChar,options:[...options],hint,explanation}))
@@ -131,6 +165,8 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    stored=true;photos=[];index=qIndex=0;expanded=false;feedback="";selection=null;
    pending="";stage="field";
    if(explore)return tour.enter(-1,false,true);
+   progressSaved=false;
+   if(resume&&set.id===resume.set)return continueRoute(resume);
    beginRoute();field();
  }
  function field(){
@@ -304,7 +340,7 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
  }
  function quit(){
    game.pause();stage="quit";
-   paint("要離開巡檢嗎？","<p>下次報到會從第一張告示開始。</p>",btn("home","離開巡檢")+btn("back","繼續巡檢","primary"),tag());
+   paint("要離開巡檢嗎？","<p>"+(progressSaved&&count()<6?"進度已保存，下次報到可以從第 "+(count()+1)+" 站繼續。":"下次報到會從第一張告示開始。")+"</p>",btn("home","離開巡檢")+btn("back","繼續巡檢","primary"),tag());
  }
  function reset(){
    tour.reset();stage="";photos=[];missions=report=selection=null;bar.hidden=true;
@@ -341,7 +377,7 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    exercise();
    if(expanded)dialog.scrollTop=0;
  }
- return {start,inspect,dispatch,reset,route,last,setMenu,chooseSet,
+ return {start,inspect,dispatch,reset,route,last,setMenu,chooseSet,saved,forget,
    roam(){if(stage==="field"&&!tour.active)tour.roam()},
    get intro(){return briefing()},
    get title(){return prefs().grade?setTitle(selected())+"　·　"+sizeOf(selected())+" 題":"開站前的六張告示"},

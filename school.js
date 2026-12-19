@@ -58,8 +58,9 @@ const baseDepartures=[
 const baseChange={train:"1128",from:"1A",to:"2A",message:"因月臺調度，原訂在 1A 月臺發車的 1128 次，今日改至 2A 月臺。發車時間不變，其他班次照常。"};
 const practice=window.StationPractice;
 let departures=baseDepartures,change=baseChange,session={route:practice.routes[0],picks:[]};
-function selectStory(routeIndex){
-  session=room.begin(grade,routeIndex);
+function selectStory(routeIndex){applyStory(room.begin(grade,routeIndex))}
+function applyStory(plan){
+  session=plan;
   const route=session.route;
   service={...service,to:route.to,train:route.train};
   change={...baseChange,train:route.train,message:practice.localize(baseChange.message,route)};
@@ -746,11 +747,60 @@ function record(){
     const status=dialog.querySelector(".save-note");
     if(status)status.textContent="本機儲存失敗，離開前請先列印。";
   });
+  saveProgress();
   if(room.student)return;
   try{
     localStorage.setItem("tpe_school_latest_"+grade,JSON.stringify(report));
     if(report.tasks.every(t=>t.completed))localStorage.setItem("tpe_school_finished_"+grade,JSON.stringify(report));
   }catch{stored=false}
+}
+// 中途離開保留進度（月臺值勤）：作答過才保存，交班完成就清除。
+const DUTY="月臺值勤";
+let progressSaved=false,resumeOffer=null;
+const firstOpen=list=>list.findIndex((m,i)=>!(i<5&&m.rows.length>0&&m.rows.every(a=>a.ok)));
+function saveProgress(){
+  if(!active)return;
+  if(answers.every(completed)){room.clearProgress(DUTY,grade,"");progressSaved=false;return}
+  if(!answers.some(m=>m.rows.some(a=>a.tries||a.hints)))return;
+  progressSaved=room.saveProgress(DUTY,grade,"",{routeIndex:session.routeIndex,picks:session.picks,answers,ticket,recordedPA,verifiedPlatform,
+    search:{bag:search.bag,seen:[...search.seen.keys()],tried:search.tried},journal:journal?{text:journal.text,checks:journal.checks}:null});
+}
+function savedDuty(){
+  const p=room.loadProgress(DUTY,grade,"");
+  if(!p||!Array.isArray(p.answers)||p.answers.length!==6||!p.answers.every(m=>Array.isArray(m?.rows)&&Array.isArray(m.questions))||firstOpen(p.answers)<0)return null;
+  return p;
+}
+function offerResume(kind,p,cmd){
+  const n=kind==="patrol"?p.report.tasks.findIndex(t=>!t.completed):firstOpen(p.answers);
+  resumeOffer={kind,p,cmd};page="resume";
+  paint("上次的進度還在",'<p>'+zh("上次"+(kind==="patrol"?"巡檢":"值勤")+"已經完成 "+n+" 站。可以從第 "+(n+1)+" 站繼續，也可以重新開始。")+'</p>',
+    btn("restartGo","重新開始")+btn("resumeGo","從第 "+(n+1)+" 站繼續","primary"),heading());
+}
+function resumeDuty(p){
+  close();
+  room.resumeRun(p.run);
+  applyStory({routeIndex:p.routeIndex,route:practice.routes[p.routeIndex]||practice.routes[0],picks:Array.isArray(p.picks)?p.picks:[]});
+  ticket=p.ticket||null;recordedPA=p.recordedPA||"";verifiedPlatform=p.verifiedPlatform||"";resetSearch();
+  if(p.search){search.bag=p.search.bag||null;search.seen=new Map((p.search.seen||[]).map(id=>[id,null]));search.tried=Array.isArray(p.search.tried)?p.search.tried:[]}
+  shift=journal=result=null;archive=false;answers=stations.map(makeMission);
+  const n=firstOpen(p.answers);
+  for(let i=0;i<n;i++)answers[i]=p.answers[i];
+  active=true;stored=true;progressSaved=true;
+  document.body.classList.toggle("school-guided",mode==="guide");
+  game.start(mode==="guide"?"touch":mode);
+  game.resumeDuty(n);
+  arrive(n);
+  // 做到一半的任務：已答過的題目保留，從第一題還沒答對的地方接著做。
+  const m=p.answers[n];
+  if(m.rows.some(a=>a.tries||a.hints||a.ok)){
+    answers[n]=m;const open=m.rows.findIndex(a=>!a.ok);m.index=open<0?m.rows.length-1:open;
+  }
+  if(n===5&&journal&&p.journal){
+    journal.text=String(p.journal.text||"");
+    if(Array.isArray(p.journal.checks)&&p.journal.checks.length===journal.checks.length)journal.checks=p.journal.checks;
+  }
+  if(inSearch())startSearch();else fieldControls();
+  record();
 }
 function notes(){
   if(page!=="notes")previous=page;
@@ -902,13 +952,21 @@ function resume(){close();page=document.body.classList.contains("watch-train")?"
 function quit(){
   if(!dialog.open)game.pause();
   page="quit";
-  paint("要離開月臺嗎？","<p>下次報到會從第一件任務開始。</p>",btn("home","離開值勤")+btn("back","繼續值勤","primary"),heading());
+  const n=firstOpen(answers);
+  paint("要離開月臺嗎？","<p>"+(progressSaved&&n>=0?"進度已保存，下次報到可以從第 "+(n+1)+" 站繼續。":"下次報到會從第一件任務開始。")+"</p>",btn("home","離開值勤")+btn("back","繼續值勤","primary"),heading());
 }
 function dispatch(cmd){
   if(patrol.running)return patrol.dispatch(cmd);
+  let fresh=false;
+  if(page==="resume"&&resumeOffer&&(cmd==="resumeGo"||cmd==="restartGo")){
+    const o=resumeOffer;resumeOffer=null;
+    if(cmd==="resumeGo"){close();return o.kind==="patrol"?patrol.start(false,o.p):resumeDuty(o.p)}
+    if(o.kind==="patrol"){patrol.forget(o.p);close();return patrol.start()}
+    room.clearProgress(DUTY,grade,"");cmd=o.cmd;fresh=true;
+  }
   if(hall&&page==="pick"&&cmd.startsWith("pack")){patrol.chooseSet(cmd.slice(4));return pick()}
   if(hall&&cmd==="explore"){close();return patrol.start(true)}
-  if(hall&&cmd==="go"){close();return patrol.start()}
+  if(hall&&cmd==="go"){const p=patrol.saved();if(p)return offerResume("patrol",p,cmd);close();return patrol.start()}
   if(hall&&cmd==="history"){silence();return patrol.history()}
   if(hall&&cmd==="classic"){close();room.logout();return game.classic()}
   if(cmd==="readBoard")return speak(readBoard());
@@ -928,10 +986,12 @@ function dispatch(cmd){
   }
   if(cmd==="intro")return welcome();
   if(cmd==="go"||cmd==="goDraft"){
+    const p=fresh?null:savedDuty();
+    if(p)return offerResume("duty",p,cmd);
     close();
     selectStory(cmd==="goDraft"?savedRoute():undefined);
     ticket=null;recordedPA="";verifiedPlatform="";resetSearch();shift=journal=result=null;archive=false;answers=stations.map(makeMission);
-    active=true;stored=true;
+    active=true;stored=true;progressSaved=false;
     document.body.classList.toggle("school-guided",mode==="guide");
     game.start(mode==="guide"?"touch":mode);
     arrive(0);record();
@@ -1025,7 +1085,7 @@ dialog.addEventListener("cancel",e=>{
   e.preventDefault();
   if(patrol.running)return patrol.cancel();
   if(page==="end"&&archive)return dispatch("pick");
-  if(page!=="end")dispatch(({notes:"return",compare:"returnItem",board:"unzoom",pick:"home",intro:"pick"})[page]||"back");
+  if(page!=="end")dispatch(({notes:"return",compare:"returnItem",board:"unzoom",pick:"home",intro:"pick",resume:"intro"})[page]||"back");
 });
 dialog.addEventListener("keydown",e=>e.stopPropagation());
 let drag;

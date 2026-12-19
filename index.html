@@ -8425,18 +8425,30 @@
           tile.material.map=createCharTexture(t.correctChar,s.style,"fixed");
           tile.material.needsUpdate=true;tile.userData.char=t.correctChar;
         },
-        approvePatrol(i){
+        // 繼續上次的巡檢時用 quiet，只換回已蓋章的樣子，不播音效、不移動。
+        approvePatrol(i,quiet=false){
           const m=state.activeMissions[i];
           m.certified=true;
           const b=signObjects[i].beacon;
           b.material.map=getMissionBeaconTexture(m,i);b.material.needsUpdate=true;
-          state.completedTargets++;updateProgressHUD();SoundFX.playSuccess(i+1);
+          state.completedTargets++;updateProgressHUD();
+          if(quiet)return;
+          SoundFX.playSuccess(i+1);
           targetPatrol(i,true);
         },
         start(mode){
           const lastMode=state.selectedMode;
           startGameSession({type:"platform"},mode);
           state.selectedMode=lastMode;
+        },
+        // 繼續上次的月臺值勤：直接跳到第 n 件任務，前面的任務視為已完成（廣播已播送）。
+        resumeDuty(n){
+          if(!duty||!(n>0))return;
+          duty.step=n;duty.sent=true;duty.spokeAt=-99;
+          state.completedTargets=n;state.score=150*n;
+          platform.paScreen.material.color.setHex(0x5bffd2);platform.paLabel("已播送");
+          if(n>=4)HUD.floorTag.textContent=school.stop;
+          updateProgressHUD();updateScoreHUD();updateDuty(0);
         },
         home:showTitle,interact:interactDuty,pass:passDuty,
         talking(on){speaking=on},

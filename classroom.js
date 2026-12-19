@@ -258,6 +258,19 @@ window.createClassroom=function({levels,stations,hasSound}){
  function beginPatrol(){
    run={id:key(),student,started:new Date().toISOString(),mode:"patrol",activity:"站內巡檢"};
  }
+ // 中途離開保留進度：依班級、座號、代號、活動、年級、題組分開存在這臺裝置；自由練習依瀏覽器、活動和年級。
+ // 繼續時沿用同一筆紀錄編號，教師專區和 CSV 只會更新原來那一筆。
+ const progressKey=(activity,g,set)=>"tpe_progress_v1|"+(student?["class",student.room,student.seat,student.code??""].join("|"):"free")+"|"+activity+"|"+g+"|"+(set||"");
+ function loadProgress(activity,g,set){
+   try{const v=JSON.parse(localStorage.getItem(progressKey(activity,g,set)));return v&&v.v===1&&v.run&&typeof v.run.id==="string"?v:null}catch{return null}
+ }
+ function saveProgress(activity,g,set,data){
+   if(!run)return false;
+   const {student:_,...info}=run;
+   try{localStorage.setItem(progressKey(activity,g,set),JSON.stringify({...data,v:1,run:info,saved:new Date().toISOString()}));return true}catch{return false}
+ }
+ function clearProgress(activity,g,set){try{localStorage.removeItem(progressKey(activity,g,set))}catch{}}
+ function resumeRun(info){run={...info,student}}
  // 四方探索和六站巡檢可交錯進行，各用獨立的紀錄，首次作答才建立。
  function saveTour(report,onError){
    if(!report.id)Object.assign(report,{id:key(),student,started:new Date().toISOString(),mode:"tour",activity:"四方探索"});
@@ -600,7 +613,7 @@ window.createClassroom=function({levels,stations,hasSound}){
  });
  root.addEventListener("cancel",e=>{e.preventDefault();exit()});
  const hub=document.getElementById("teacher-hub");if(hub)hub.onclick=teacher;
- return {login,begin,beginPatrol,save,saveTour,identity,teacher,
+ return {login,begin,beginPatrol,save,saveTour,identity,teacher,loadProgress,saveProgress,clearProgress,resumeRun,
    // 教師電腦上傳過名冊時，是否要報到依教師電腦的設定。
    get needsLogin(){return (serverRoster?serverRoster.classroom===true:config().classroom)&&!student},
    get student(){return student},

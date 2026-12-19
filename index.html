@@ -4635,7 +4635,10 @@
 
       document.addEventListener("pointerlockchange", () => {
         const locked = document.pointerLockElement === renderer.domElement;
-        if (state.started && state.mode === "fps" && !state.modalOpen) {
+        if (state.npcChat && !locked) {
+          // 和旅客對話時放開滑鼠，讓游標可以點對話框；不顯示「點擊鎖定」，也不暫停計時。
+          HUD.clickToLock.classList.remove("show");
+        } else if (state.started && state.mode === "fps" && !state.modalOpen) {
           HUD.clickToLock.classList.toggle("show", !locked);
           state.timerPaused = !locked;
         } else {
@@ -4994,6 +4997,17 @@
           }
           if (current && current.seated) { current.mesh.userData.talking = false; relaxing = current.mesh; }
           current = null;
+          // 對話結束，回到鍵盤滑鼠視角操作。
+          if (state.npcChat) {
+            state.npcChat = false;
+            if (state.mode === "fps" && !state.modalOpen && document.pointerLockElement !== renderer.domElement) requestLock();
+          }
+        }
+        // 鍵盤滑鼠模式開啟對話時，放開滑鼠鎖定，顯示游標。
+        function freeCursor() {
+          if (state.mode !== "fps" || document.pointerLockElement !== renderer.domElement) return;
+          state.npcChat = true;
+          document.exitPointerLock();
         }
         function speakBtn(text) {
           const b = document.createElement("button");
@@ -5025,6 +5039,7 @@
         function openChat(c) {
           if (current !== c) openedAt = { x: player.pos.x, z: player.pos.z };
           current = c;
+          freeCursor();
           // 旅客停下來，轉身面向玩家。
           if (c.agent) { c.agent.chat = player.pos; c.agent.wave = 0; }
           if (c.seated) { c.mesh.userData.talking = true; if (relaxing === c.mesh) relaxing = null; }

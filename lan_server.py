@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-臺北車站：錯字拍拍探 — 教室區網多房即時雙機對戰伺服器（100% Python 標準函式庫，零外部相依）
+臺北車站：小小站務員 — 教室區網多房即時雙機對戰伺服器（100% Python 標準函式庫，零外部相依）
 支援同一 Wi-Fi 區網同時 15+ 組兩兩（1v1）即時 3D 對戰（30+ 台平板同時連線）。
 單機離線遊玩完全不需要啟動本程式；需要雙機即時 PK 時再由老師電腦啟動即可。
 """
@@ -1048,7 +1048,7 @@ async def main():
     server = await asyncio.start_server(handle_connection, HOST, PORT, backlog=128)
     ips = get_local_ips()
     print("=" * 64)
-    print("  🚉 臺北車站：錯字拍拍探 — 教室區網多房對戰伺服器已啟動！")
+    print("  🚉 臺北車站：小小站務員 — 教室區網多房對戰伺服器已啟動！")
     print("  ✅ 支援同 Wi-Fi 同時 15 組以上兩兩（1v1）即時 3D 對戰")
     print("=" * 64)
     print("  請讓同一個 Wi-Fi 下的平板／電腦開啟以下任一網址：")

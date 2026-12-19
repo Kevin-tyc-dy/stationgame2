@@ -3575,7 +3575,11 @@
           strip(phone,dark,0,0,0,.081,.151,.012);
           strip(phone,textile(0x9bb8c6),0,0,-.007,.068,.131,.002);
         }
-        g.userData={phone:!!opts.phone,portraitStyle,body,pelvis,trunk,head,size,bag:!!opts.hasSuitcase,seated:!!opts.seated,
+        // 依外型判斷旅客身分，聊天時的稱呼和台詞才對得上（灰髮為長輩；背背包或穿休閒短袖、個子較小為年輕人）。
+        // 髮型 1、2、5（鮑伯頭、包頭）看起來是女性，0、3、4 是男性。
+        const elder=hairColor===0x7d7a78||hairColor===0xa8a39c;
+        const persona={age:staff?"staff":elder?"elder":(opts.hasBackpack||style===2&&size<.99)?"young":"adult",female:[1,2,5].includes(portraitStyle)};
+        g.userData={persona,phone:!!opts.phone,portraitStyle,body,pelvis,trunk,head,size,bag:!!opts.hasSuitcase,seated:!!opts.seated,
           arms,elbows,legs,knees,ankles,leftArm:arms[0],rightArm:arms[1],leftLeg:legs[0],rightLeg:legs[1],
           lookYaw:0,lookPitch:0,offset:Math.random()*6.28};
         stride(g,0,0);
@@ -4909,6 +4913,14 @@
             why: "「早日康復」是祝福生病的人快點好起來。" }
         ];
         const NAMES = ["旅客", "大哥哥", "大姊姊", "叔叔", "阿姨", "爺爺", "奶奶", "同學"];
+        // 每句話由哪個年紀的旅客說（台詞文字不變）：young 年輕人（大哥哥、大姊姊）、adult 大人（叔叔、阿姨）、elder 長輩（爺爺、奶奶）。
+        // 之後換成預錄語音時，每句錄同年紀的男聲和女聲各一份，聲音就會和角色對得上。
+        const Y = ["young"], A = ["adult"], E = ["elder"];
+        const CHAT_FIT = [Y, Y, A, E, E, Y, A, E, E, A, A, Y, E, A, A, E, Y, Y];
+        const SEATED_FIT = [Y, A, E];
+        const HELP_FIT = [A, Y, Y, E, Y, E, E, E, E, Y, A, A, A, A, Y];
+        const fits = (table, i, c) => { const ok = table[i]; return !ok || ok.includes(personaOf(c).age); };
+        function personaOf(c) { return (c.mesh.userData && c.mesh.userData.persona) || { age: "adult", female: false }; }
         const shuffleOrder = (n) => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
         let chatOrder = shuffleOrder(CHATS.length), chatPos = 0, helpOrder = shuffleOrder(HELPS.length), helpPos = 0;
 
@@ -4946,9 +4958,18 @@
         }
         function sameFloor(c) { return Math.abs((c.p.y || 0) - player.floorY) < 1.2 && c.mesh.visible !== false; }
         function distance(c) { return Math.hypot(c.p.x - player.pos.x, c.p.z - player.pos.z); }
+        // 稱呼依外型決定，同一位旅客每次都一樣。
         function sayName(c) {
-          if (!c.nameIdx && c.nameIdx !== 0) c.nameIdx = (c.mesh.id * 7) % NAMES.length;
-          return NAMES[c.nameIdx];
+          const { age, female } = personaOf(c);
+          if (age === "elder") return female ? "奶奶" : "爺爺";
+          if (age === "young") return female ? "大姊姊" : "大哥哥";
+          if (age === "adult") return female ? "阿姨" : "叔叔";
+          return NAMES[0];
+        }
+        // 從洗牌後的順序往下找，挑第一句適合這位旅客的話。
+        function nextFitting(order, pos, list, table, c) {
+          for (let k = 0; k < list.length; k++) { const i = order[(pos + k) % list.length]; if (fits(table, i, c)) return { i, pos: pos + k + 1 }; }
+          return { i: order[pos % list.length], pos: pos + 1 };
         }
         function hidePrompt() { btn.classList.remove("show", "help"); }
         function showPrompt(c) {
@@ -5004,8 +5025,11 @@
           if (c.agent) { c.agent.chat = player.pos; c.agent.wave = 0; }
           if (c.seated) { c.mesh.userData.talking = true; if (relaxing === c.mesh) relaxing = null; }
           if (needy && c.mesh === needy.mesh) return openHelp(c);
-          const pool = c.seated ? SEATED : CHATS;
-          const line = (c.talks ? "" : greeting()) + (c.seated ? pool[(c.mesh.id + (c.talks || 0)) % pool.length] : CHATS[chatOrder[chatPos++ % CHATS.length]]);
+          let said;
+          // 坐著的旅客先說一句和年紀相符的坐姿台詞，再接著聊同年紀的閒聊。
+          if (c.seated && !c.talks) said = SEATED[SEATED_FIT.findIndex(f => f.includes(personaOf(c).age))] || SEATED[0];
+          else { const n = nextFitting(chatOrder, chatPos, CHATS, CHAT_FIT, c); chatPos = n.pos; said = CHATS[n.i]; }
+          const line = (c.talks ? "" : greeting()) + said;
           c.talks = (c.talks || 0) + 1;
           render(sayName(c), line, [
             button("再聊一句", "primary", () => openChat(c)),
@@ -5039,7 +5063,8 @@
           const list = candidates().filter(c => !c.seated && sameFloor(c) && c.agent && !c.agent.leader).filter(c => { const d = distance(c); return d > 6 && d < 22; });
           if (!list.length) { nextEventAt = now + 8000; return; }
           const c = list[Math.floor(Math.random() * list.length)];
-          const help = HELPS[helpOrder[helpPos++ % HELPS.length]];
+          const pickHelp = nextFitting(helpOrder, helpPos, HELPS, HELP_FIT, c); helpPos = pickHelp.pos;
+          const help = HELPS[pickHelp.i];
           needy = { mesh: c.mesh, p: c.p, agent: c.agent, help, order: shuffleOrder(help.a.length) };
           needyUntil = now + 50000;
           if (c.agent.wait !== undefined) c.agent.wait = 50; // 站著等你過去

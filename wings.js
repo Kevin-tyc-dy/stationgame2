@@ -534,7 +534,7 @@ window.createStationWings=function({scene,outerWallMat,stationCanvas,stationDeta
     path=target?pathTo(lastPlan,target.point(0,21.5)):[];
   }
   function depart(id,guided){
-    active=true;target=routes[id]||null;
+    active=true;target=routes[id]||null;settle=null;
     if(!target||Math.abs(player.floorY)>.01||!free(player.pos.x,player.pos.z)){
       player.pos.set(0,1.75,0);area=null;entered=false;
     }
@@ -546,20 +546,33 @@ window.createStationWings=function({scene,outerWallMat,stationCanvas,stationDeta
     player.pitch=0;
     HUD.levelTag.textContent="四方探索";
   }
+  // 自動帶路放慢（移動 3.5 m/s、轉向 1.6 rad/s），抵達時用 0.6 秒平滑轉向目標，不直接跳過去。
+  let settle=null;
   function step(dt,manual){
     if(!auto||state.timerPaused)return;
-    if(manual||!path.length){auto=false;return}
-    const p=path[0],pos=player.pos,d=distance(pos,p),k=Math.min(1,dt*9/Math.max(.001,d));
+    if(manual){auto=false;settle=null;return}
+    if(settle){
+      settle.t=Math.min(1,settle.t+dt/.6);
+      const e=settle.t*settle.t*(3-2*settle.t);
+      player.yaw=settle.from+settle.turn*e;
+      if(settle.t>=1){player.yaw=settle.to;settle=null;auto=false}
+      return;
+    }
+    if(!path.length){auto=false;return}
+    const p=path[0],pos=player.pos,d=distance(pos,p),k=Math.min(1,dt*3.5/Math.max(.001,d));
     if(d>.01){
       const diff=Math.atan2(pos.x-p.x,pos.z-p.z)-player.yaw;
       const angle=Math.atan2(Math.sin(diff),Math.cos(diff));
-      player.yaw+=Math.sign(angle)*Math.min(dt*3.6,Math.abs(angle));
+      player.yaw+=Math.sign(angle)*Math.min(dt*1.6,Math.abs(angle));
       if(Math.abs(angle)>.4)return;
     }
     pos.x+=(p.x-pos.x)*k;pos.z+=(p.z-pos.z)*k;
     if(k>=1){
       path.shift();
-      if(!path.length){auto=false;player.yaw=target.yaw}
+      if(!path.length){
+        const turn=Math.atan2(Math.sin(target.yaw-player.yaw),Math.cos(target.yaw-player.yaw));
+        settle={from:player.yaw,to:player.yaw+turn,turn,t:0};
+      }
     }
   }
   function guide(){
@@ -616,7 +629,7 @@ window.createStationWings=function({scene,outerWallMat,stationCanvas,stationDeta
     get area(){return area},get entered(){return entered},
     get location(){return HUD.floorTag.textContent},
     roam(){active=true;auto=false;target=area;lastPlan=null;HUD.levelTag.textContent='四方探索'},
-    stop(){auto=false},
+    stop(){auto=false;settle=null},
     leave(){
       active=auto=false;target=null;
       HUD.levelTag.textContent="站內巡檢";HUD.compassArrow.style.visibility="";

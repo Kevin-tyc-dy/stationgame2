@@ -41,6 +41,10 @@
 
     /* ===== Top HUD ===== */
     #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; display: none; }
+    /* 瞬間移動時的淡出淡入，以及舒適模式移動、轉向時的四周暗角（都在 HUD 下面，不擋按鈕）。 */
+    #move-fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 19; }
+    #comfort-vignette { position: fixed; inset: 0; pointer-events: none; z-index: 18; opacity: 0; transition: opacity .25s ease;
+      background: radial-gradient(ellipse at center, transparent 48%, rgba(0, 0, 0, .55) 100%); }
     #hud.active { display: block; }
 
     .hud-top {
@@ -2253,7 +2257,8 @@
       scene.background = new THREE.Color(0xdbe7f0);
       scene.fog = new THREE.Fog(0xe4edf4, 58, 138);
 
-      const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 180);
+      // 預設視角 62 度（原本 72 度），畫面邊緣的拉伸較少，比較不容易頭暈。
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 180);
       const PERF = window.STATION_PERF || { tier: "high", lite: false, maxRatio: 2, minRatio: 1, antialias: true, shadows: true, softShadows: true, shadowSize: 2048, maxAnisotropy: 16, minimapMs: 0 };
       // 拍照會在同一格內讀取畫面，不需要 preserveDrawingBuffer（它在 iPad 上很耗效能）。
       // 反鋸齒依畫質決定：高、標準開，省電關。
@@ -2489,12 +2494,12 @@
       }
 
       // Procedural Textures
-      function createCheckerboardTexture(rx, ry) {
+      function createCheckerboardTexture(rx, ry, colors = ["#2d3748", "#f1f5f9"]) {
         const c = document.createElement("canvas"); c.width = 512; c.height = 512;
         const ctx = c.getContext("2d");
         for (let r = 0; r < 4; r++) {
           for (let col = 0; col < 4; col++) {
-            ctx.fillStyle = (r + col) % 2 === 0 ? "#2d3748" : "#f1f5f9";
+            ctx.fillStyle = colors[(r + col) % 2];
             ctx.fillRect(col * 128, r * 128, 128, 128);
             ctx.strokeStyle = "rgba(100, 116, 139, 0.22)"; ctx.lineWidth = 2; ctx.strokeRect(col * 128, r * 128, 128, 128);
           }
@@ -2672,7 +2677,7 @@
         scene.add(mesh);
       });
 
-      const checkerFloor = new THREE.Mesh(new THREE.PlaneGeometry(34, 26), new THREE.MeshStandardMaterial({ map: createCheckerboardTexture(8, 6), roughness: 0.42, metalness: 0.08 }));
+      const checkerFloor = new THREE.Mesh(new THREE.PlaneGeometry(34, 26), new THREE.MeshStandardMaterial({ map: createCheckerboardTexture(8, 6, ["#cfd2d6", "#bfc3c8"]), roughness: 0.42, metalness: 0.08 }));
       checkerFloor.rotation.x = -Math.PI / 2; checkerFloor.position.y = 0.015; checkerFloor.receiveShadow = true; scene.add(checkerFloor);
 
       const tactileMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
@@ -4167,7 +4172,7 @@
         pos: new THREE.Vector3(0, 1.75, 4.0), floorY: 0, yaw: 0, pitch: 0,
         targetPos: null, targetYaw: null, targetPitch: null,
         keys: {}, dragging: false, lastMouseX: 0, lastMouseY: 0,
-        mouseNDC: new THREE.Vector2(0, 0), walkBobTime: 0, shutterRecoil: 0,
+        mouseNDC: new THREE.Vector2(0, 0), walkBobTime: 0, shutterRecoil: 0, vel: new THREE.Vector3(), joyReleasedAt: 0,
         joyX: 0, joyY: 0, joyPointerId: null,
         lookPointerId: null, lookStartX: 0, lookStartY: 0, lookLastX: 0, lookLastY: 0, lookMoved: false, lookDownTime: 0,
         pinchStartDist: 0, pinchCooldown: false
@@ -4378,6 +4383,40 @@
         camera.position.copy(player.pos);
         camera.rotation.set(player.pitch, player.yaw, 0, "YXZ");
       }
+      // 瞬間移動改成淡出淡入：位置和方向照常立刻改好，畫面先停在原來的位置 0.15 秒淡成黑色，
+      // 黑畫面時換到新位置，再用 0.2 秒淡回來。程式的其他部分不需要等待。
+      const moveFadeEl = document.createElement("div"); moveFadeEl.id = "move-fade"; document.body.append(moveFadeEl);
+      const moveFade = { holdUntil: 0, timer: 0, pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+      function fadeTeleport(move) {
+        if (!state.started || duty) { move(); return; }
+        const pos = camera.position.clone(), quat = camera.quaternion.clone();
+        move();
+        startFade(pos, quat);
+      }
+      function startFade(pos, quat) {
+        if (!moveFade.holdUntil) { moveFade.pos.copy(pos); moveFade.quat.copy(quat); }
+        moveFade.holdUntil = performance.now() + 150;
+        moveFadeEl.style.transition = "opacity .15s linear"; moveFadeEl.style.opacity = "1";
+        clearTimeout(moveFade.timer);
+        moveFade.timer = setTimeout(() => {
+          moveFade.holdUntil = 0;
+          moveFadeEl.style.transition = "opacity .2s linear"; moveFadeEl.style.opacity = "0";
+        }, 150);
+      }
+      function holdCameraDuringFade(now) {
+        if (!moveFade.holdUntil || now >= moveFade.holdUntil) return;
+        camera.position.copy(moveFade.pos); camera.quaternion.copy(moveFade.quat);
+      }
+      // 舒適模式（閱讀設定裡，選擇存在 localStorage）：移動、轉向時四周加暗角，關閉步行鏡頭晃動，觸控轉向較不靈敏。
+      const comfortOn = () => window.stationComfort === true;
+      const comfortEl = document.createElement("div"); comfortEl.id = "comfort-vignette"; document.body.append(comfortEl);
+      let comfortLastYaw = 0, comfortShown = false;
+      function updateComfortVignette(moving, dt) {
+        const turning = dt > 0 && Math.abs(Math.atan2(Math.sin(player.yaw - comfortLastYaw), Math.cos(player.yaw - comfortLastYaw))) / dt > 0.35;
+        comfortLastYaw = player.yaw;
+        const show = comfortOn() && state.started && !state.modalOpen && (moving || turning);
+        if (show !== comfortShown) { comfortShown = show; comfortEl.style.opacity = show ? "1" : "0"; }
+      }
 
       function formatEasySpotLabel(m) {
         const rem = getRemainingTypos(m);
@@ -4394,12 +4433,17 @@
         state.easySpotIndex = (index + len) % len;
         const m = state.activeMissions[state.easySpotIndex];
         const sp = m.spot;
-        player.targetPos = new THREE.Vector3(sp.viewPos[0], sp.viewPos[1], sp.viewPos[2]);
-        player.floorY = floorToY(sp.floor);
-        updateFloorHUD(sp.floor, true);
-        const dx = sp.sx - sp.viewPos[0], dy = sp.sy - sp.viewPos[1], dz = sp.sz - sp.viewPos[2];
-        player.targetYaw = Math.atan2(-dx, -dz);
-        player.targetPitch = Math.atan2(dy, Math.hypot(dx, dz));
+        // 輕鬆點字不再沿路滑過去，改成淡出淡入後直接到告示前。
+        fadeTeleport(() => {
+          player.targetPos = player.targetYaw = player.targetPitch = null;
+          player.pos.set(sp.viewPos[0], sp.viewPos[1], sp.viewPos[2]);
+          player.floorY = floorToY(sp.floor);
+          updateFloorHUD(sp.floor, true);
+          const dx = sp.sx - sp.viewPos[0], dy = sp.sy - sp.viewPos[1], dz = sp.sz - sp.viewPos[2];
+          player.yaw = Math.atan2(-dx, -dz);
+          player.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+          applyCameraTransform();
+        });
         HUD.easySpotLabel.textContent = formatEasySpotLabel(m);
         updateCertifyButtonVisibility();
       }
@@ -4695,7 +4739,7 @@
       });
       function endJoystick(e) {
         if (e.pointerId !== player.joyPointerId) return;
-        player.joyPointerId = null;
+        player.joyPointerId = null; player.joyReleasedAt = performance.now();
         player.joyX = 0; player.joyY = 0;
         HUD.touchJoyZone.classList.remove("dragging");
         HUD.touchJoyKnob.style.transform = "translate(0px, 0px)";
@@ -4759,6 +4803,8 @@
         // 自動帶路、上車動畫、開著視窗時不轉動，和手指拖曳的規則相同。
         if (!state.started || state.modalOpen || state.mode !== "touch") return;
         if ((typeof school !== "undefined" && school.guided) || (duty && duty.ride)) return;
+        // 正在用搖桿時不套用陀螺儀，放開搖桿 0.3 秒後再恢復。
+        if (player.joyPointerId !== null || performance.now() - player.joyReleasedAt < 300) return;
         player.yaw += dYaw;
         player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch + dPitch));
       }
@@ -5095,7 +5141,7 @@
           player.lookMoved = true;
         }
         if (player.lookMoved) {
-          const sens = state.zoomLevel === 2 ? 0.0014 : state.zoomLevel === 1 ? 0.0024 : 0.0042;
+          const sens = state.zoomLevel === 2 ? 0.0014 : state.zoomLevel === 1 ? 0.0024 : comfortOn() ? 0.0028 : 0.0042;
           if (state.mode === "easy") { player.targetYaw = null; player.targetPitch = null; }
           player.yaw -= dx * sens;
           player.pitch -= dy * sens;
@@ -5817,20 +5863,25 @@
         const margin=camera.aspect<.84?1.68:.8;
         return Math.max(4.42,width*.87,(width+margin)/(1.16*camera.aspect));
       }
-      function targetPatrol(i,move){
+      function targetPatrol(i,move,instant=false){
         patrolIndex=i;
         const {spot:sp,boardW}=signObjects[i];
         inspectionHall.visit(signObjects[i]);
         if(state.mode==="easy")player.dragging=false;
         if(move){
-          setZoomLevel(0);
-          player.floorY=0;player.keys={};updateFloorHUD(1,false);
-          player.targetPos=player.targetPitch=player.targetYaw=null;
-          const side=camera.aspect>1.15 ? .4 : .27;
-          const d=patrolDistance(boardW);
-          player.pos.set(sp.sx+Math.sin(sp.rotY)*d+Math.cos(sp.rotY)*side,1.75,sp.sz+Math.cos(sp.rotY)*d-Math.sin(sp.rotY)*side);
-          player.pitch=Math.atan2(sp.sy-1.61,d);player.yaw=sp.rotY;
-          applyCameraTransform();
+          // 帶我去：淡出淡入後站到告示前。視窗大小改變時的重新對位不淡出。
+          const go=()=>{
+            setZoomLevel(0);
+            player.floorY=0;player.keys={};updateFloorHUD(1,false);
+            player.targetPos=player.targetPitch=player.targetYaw=null;
+            const side=camera.aspect>1.15 ? .4 : .27;
+            const d=patrolDistance(boardW);
+            player.pos.set(sp.sx+Math.sin(sp.rotY)*d+Math.cos(sp.rotY)*side,1.75,sp.sz+Math.cos(sp.rotY)*d-Math.sin(sp.rotY)*side);
+            player.pitch=Math.atan2(sp.sy-1.61,d);player.yaw=sp.rotY;
+            player.vel.set(0,0,0);
+            applyCameraTransform();
+          };
+          if(instant)go();else fadeTeleport(go);
         }
         updateCompass();
       }
@@ -7739,19 +7790,22 @@
         }
 
         const isNarrow = camera.aspect < 1.25;
-        const fovTable = isNarrow ? [72, 48, 28] : [72, 40, 23];
+        const fovTable = isNarrow ? [62, 48, 28] : [62, 40, 23];
         const targetFov = fovTable[state.zoomLevel];
         if (Math.abs(camera.fov - targetFov) > 0.1) {
-          camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 12);
+          camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
           camera.updateProjectionMatrix();
         }
 
         let moving = false;
-        if (!state.modalOpen && !(duty && (state.timerPaused||school.guided||duty.ride))) {
+        const movingAllowed = !state.modalOpen && !(duty && (state.timerPaused||school.guided||duty.ride));
+        if (!movingAllowed || !(state.mode === "fps" || state.mode === "touch")) player.vel.set(0, 0, 0);
+        if (movingAllowed) {
           if (state.mode === "fps" || state.mode === "touch") {
             const joyMag = Math.hypot(player.joyX, player.joyY);
-            const sprint = (player.keys["ShiftLeft"] || player.keys["ShiftRight"]) ? 1.65 : (joyMag > 0.82 ? 1.35 : 1.0);
-            const speed = (duty?2.85:state.zoomLevel > 0 ? 2.65 : 5.7) * sprint * dt;
+            // 大廳一般移動 3.0 m/s（原本 5.7），月臺值勤維持 2.85；搖桿推到底 1.2 倍、Shift 1.4 倍。
+            const sprint = (player.keys["ShiftLeft"] || player.keys["ShiftRight"]) ? 1.4 : (joyMag > 0.82 ? 1.2 : 1.0);
+            const topSpeed = (duty?2.85:state.zoomLevel > 0 ? 2.65 : 3.0) * sprint;
             const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
             const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
             const moveVec = new THREE.Vector3();
@@ -7764,13 +7818,17 @@
               moveVec.addScaledVector(right, player.joyX);
             }
             if(inHall()&&wings.auto)wings.step(dt,moveVec.lengthSq()>0||player.lookMoved&&player.lookPointerId!==null);
-            if (moveVec.lengthSq() > 0) {
+            // 加速和減速：約 0.25 秒從靜止到全速，放開後約 0.2 秒停下。
+            if (moveVec.lengthSq() > 0) moveVec.multiplyScalar((moveVec.length() > 1 ? 1 / moveVec.length() : 1) * topSpeed);
+            const accel = topSpeed / (moveVec.lengthSq() > 0 ? 0.25 : 0.2);
+            const gap = moveVec.clone().sub(player.vel), gapLen = gap.length();
+            if (gapLen > 0) player.vel.addScaledVector(gap, Math.min(1, accel * dt / gapLen));
+            if (player.vel.lengthSq() > 0.0004) {
               moving = true;
-              const scale = moveVec.length() > 1 ? 1 / moveVec.length() : 1;
-              moveVec.multiplyScalar(scale * speed);
-              tryMovePlayer(player.pos.x + moveVec.x, player.pos.z);
-              tryMovePlayer(player.pos.x, player.pos.z + moveVec.z);
-            }
+              const stepX = player.vel.x * dt, stepZ = player.vel.z * dt;
+              if (!tryMovePlayer(player.pos.x + stepX, player.pos.z)) player.vel.x = 0;
+              if (!tryMovePlayer(player.pos.x, player.pos.z + stepZ)) player.vel.z = 0;
+            } else player.vel.set(0, 0, 0);
             player.pos.y += (player.floorY + 1.75 - player.pos.y) * Math.min(1, dt * 14);
           } else {
             if (player.targetPos) {
@@ -7792,6 +7850,8 @@
         }
 
         applyCameraTransform();
+        holdCameraDuringFade(nowMs);
+        updateComfortVignette(moving, dt);
         handheldCamera.visible = !duty && !inHall() && state.zoomLevel === 0 && camera.aspect>1;
         if (moving) player.walkBobTime += dt * 9.5;
         const bobX = moving ? Math.cos(player.walkBobTime * 0.5) * 0.012 : Math.sin(elapsed * 1.4) * 0.004;
@@ -7828,7 +7888,7 @@
         }
 
         if(duty){
-          camera.position.y=1.66+(moving?.024*Math.sin(player.walkBobTime):0);
+          camera.position.y=1.66+(moving&&!comfortOn()?.024*Math.sin(player.walkBobTime):0);
           if(duty.ride)watchBoarding();
           camera.updateMatrixWorld(true);
           if(school.looking)showObjects();
@@ -7845,7 +7905,7 @@
         updateCompass();
         if (nowMs - lastMinimapMs >= PERF.minimapMs) { lastMinimapMs = nowMs; drawMinimap(elapsed); }
         npcChat.frame(nowMs);
-        updateFloorVisibility();
+        if (!moveFade.holdUntil) updateFloorVisibility();
         // 樓層或模式改變時，以及每隔幾秒，補算一次固定物件的陰影。
         const shadowKey = state.currentFloor + "|" + inHall() + "|" + state.levelEnded;
         if (shadowKey !== lastShadowKey || nowMs - lastShadowMs > 3000) { lastShadowKey = shadowKey; lastShadowMs = nowMs; refreshShadows(); }
@@ -7861,7 +7921,7 @@
         renderScale = Math.min(renderScale, renderScaleCeiling);
         if (renderer.getPixelRatio() !== renderScale) renderer.setPixelRatio(renderScale);
         renderer.setSize(window.innerWidth, window.innerHeight);
-        if(inHall()&&state.mode==="easy")targetPatrol(patrolIndex,true);
+        if(inHall()&&state.mode==="easy")targetPatrol(patrolIndex,true,true);
         if(duty&&school.guided&&school.looking&&nearestSearchZone())visitSearchZone(nearestSearchZone());
       });
 
@@ -8326,9 +8386,14 @@
           state.selectedMode=previous;
           document.body.classList.remove("guided-patrol");
           resetTouchInput();setZoomLevel(0);
+          // 「回大廳」或從別的樓層出發時會換位置，用淡出淡入。
+          const from=player.pos.clone(),fromFloor=state.currentFloor;
+          const camPos=camera.position.clone(),camQuat=camera.quaternion.clone();
           wings.depart(id,auto);
           player.floorY=0;player.pos.y=1.75;updateFloorHUD(1,false);
+          player.vel.set(0,0,0);
           applyCameraTransform();
+          if(state.started&&(fromFloor!==1||player.pos.distanceTo(from)>1))startFade(camPos,camQuat);
         },
         resumeTour(mode){
           const previous=state.selectedMode;

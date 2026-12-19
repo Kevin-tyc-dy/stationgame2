@@ -272,8 +272,14 @@ function paint(title,content,footer,tag,tools=""){
   dialog.querySelector("h2").focus({preventScroll:true});
   dialog.scrollTop=reopen?y:0;
 }
+// 舒適模式：低年級預設開啟，其他年級預設關閉；老師或學生切換後，依年級記在這臺裝置（localStorage）。
+const comfortKey="tpe_comfort_v1";
+function comfortChoices(){try{const v=JSON.parse(localStorage.getItem(comfortKey));return v&&typeof v==="object"?v:{}}catch{return {}}}
+function comfortOn(){const v=comfortChoices()[grade];return typeof v==="boolean"?v:grade===0}
+function syncComfort(){window.stationComfort=comfortOn()}
 function settings(){
-  return '<div class="options">'+toggle("ruby","注音",ruby)+toggle("auto","自動朗讀",auto)+
+  syncComfort();
+  return '<div class="options">'+toggle("ruby","注音",ruby)+toggle("auto","自動朗讀",auto)+toggle("comfort","舒適模式",comfortOn())+
     btn("rate","語速　"+rate+" 倍")+btn("large","字體　"+(large?"特大":"標準"))+'</div>';
 }
 // 畫質選項：自動、高、標準、省電。選擇存在 localStorage，重新整理後生效。
@@ -291,6 +297,11 @@ function openTrack(isHall){hall=isHall;patrol.chooseSet(null);pick()}
 function adjust(cmd){
   if(cmd==="auto")auto=!auto;
   if(cmd==="ruby")ruby=!ruby;
+  if(cmd==="comfort"){
+    const v=comfortChoices();v[grade]=!comfortOn();
+    try{localStorage.setItem(comfortKey,JSON.stringify(v))}catch{}
+  }
+  syncComfort();
   if(cmd==="large")large=!large;
   if(cmd==="rate")rate=rate===1 ? .7 : rate===.7 ? .85 : 1;
   if(cmd==="quality"&&perf&&perf.setChoice){

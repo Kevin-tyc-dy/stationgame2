@@ -363,6 +363,7 @@ function silence(){
   ++voiceId;
   dialog.classList.remove("speaking");
   window.speechSynthesis?.cancel();
+  window.StationVoice?.stop();
   game.talking(false);
 }
 function speak(line,events={}){
@@ -376,6 +377,24 @@ function speak(line,events={}){
     const msg=dialog.querySelector("#voice-note");
     if(msg)msg.textContent="這臺裝置無法朗讀，請用文字或注音繼續。";
   };
+  // 站長的開場和交班回饋有預錄音檔時播音檔，沒有音檔的段落照舊用內建語音。
+  if(window.StationVoice&&StationVoice.has(line,"master")){
+    if(note)note.textContent="";
+    const ttsPart=(text,done)=>{
+      try{
+        const list=speechSynthesis.getVoices().filter(v=>v.localService&&/^zh/i.test(v.lang));
+        const voice=list.find(v=>/TW/i.test(v.lang))||list[0];
+        if(!voice||id!==voiceId)return done();
+        const u=new SpeechSynthesisUtterance(text);
+        u.voice=voice;u.lang=voice.lang;u.rate=rate;u.onend=done;u.onerror=done;
+        speechSynthesis.speak(u);
+      }catch{done()}
+    };
+    StationVoice.play(line,{speaker:"master",rate,tts:ttsPart,
+      onstart:()=>{if(id===voiceId&&events.guest){dialog.classList.add("speaking");game.talking(true)}},
+      onend:()=>{if(id===voiceId){dialog.classList.remove("speaking");game.talking(false);events.end?.()}}});
+    return;
+  }
   try{
     const list=speechSynthesis.getVoices().filter(v=>v.localService&&/^zh/i.test(v.lang));
     const voice=list.find(v=>/TW/i.test(v.lang))||list[0];

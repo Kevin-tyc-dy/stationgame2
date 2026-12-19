@@ -1460,6 +1460,8 @@
   <script src="./patrol-bank.js"></script>
   <script src="./wings.js"></script>
   <script src="./patrol.js"></script>
+  <script src="./voice-lines.js"></script>
+  <script src="./voice.js"></script>
   <script src="./school.js"></script>
   <script src="./three.min.js"></script>
   <script>
@@ -4958,6 +4960,8 @@
         }
         function sameFloor(c) { return Math.abs((c.p.y || 0) - player.floorY) < 1.2 && c.mesh.visible !== false; }
         function distance(c) { return Math.hypot(c.p.x - player.pos.x, c.p.z - player.pos.z); }
+        // 預錄語音的說話者代號，和稱呼用同一套判斷（例如 elder-f 是奶奶）。
+        function voiceOf(c) { const { age, female } = personaOf(c); return (age === "staff" ? "adult" : age) + (female ? "-f" : "-m"); }
         // 稱呼依外型決定，同一位旅客每次都一樣。
         function sayName(c) {
           const { age, female } = personaOf(c);
@@ -4994,7 +4998,7 @@
         function speakBtn(text) {
           const b = document.createElement("button");
           b.type = "button"; b.className = "npc-speak"; b.textContent = "朗讀";
-          b.onclick = (e) => { e.stopPropagation(); try { speakLocal(text); } catch (_) {} };
+          b.onclick = (e) => { e.stopPropagation(); try { speakLocal(text, current ? voiceOf(current) : "adult-m"); } catch (_) {} };
           return b;
         }
         function render(title, line, actions, note) {
@@ -5304,17 +5308,28 @@
       function quietPA(){
         clearTimeout(voiceTimer);
         if(window.speechSynthesis) speechSynthesis.cancel();
+        if(window.StationVoice) StationVoice.stop();
       }
-      function speakLocal(line){
+      // 內建語音唸一段文字，唸完（或無法唸）時呼叫 done。
+      function localTTS(line,done){
+        const voices=window.speechSynthesis?speechSynthesis.getVoices().filter(v=>v.localService&&/^zh/i.test(v.lang)):[];
+        const voice=voices.find(v=>/TW/i.test(v.lang))||voices[0];
+        if(!voice){if(done)done();return;}
+        const utterance=new SpeechSynthesisUtterance(line.replace(/[^\u3400-\u9fffA-Za-z0-9，。！？、]/gu," "));
+        utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=.98;utterance.volume=.8;
+        if(done){utterance.onend=()=>done();utterance.onerror=()=>done();}
+        speechSynthesis.speak(utterance);
+      }
+      // speaker：廣播用 announcer，旅客用 young-m、adult-f 這類代號（和 voice-lines.js 一致）。
+      // 有對應的預錄音檔就播音檔，其餘部分照舊用內建語音。
+      function speakLocal(line,speaker="announcer"){
         quietPA();
-        if(!window.speechSynthesis||SoundFX.paMuted)return;
+        const recorded=window.StationVoice&&StationVoice.has(line,speaker);
+        if((!window.speechSynthesis&&!recorded)||SoundFX.paMuted)return;
         voiceTimer=setTimeout(()=>{
-          const voices=speechSynthesis.getVoices().filter(v=>v.localService&&/^zh/i.test(v.lang));
-          const voice=voices.find(v=>/TW/i.test(v.lang))||voices[0];
-          if(!voice||SoundFX.paMuted||state.modalOpen)return;
-          const utterance=new SpeechSynthesisUtterance(line.replace(/[^\u3400-\u9fffA-Za-z0-9，。！？、]/gu," "));
-          utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=.98;utterance.volume=.8;
-          speechSynthesis.speak(utterance);
+          if(SoundFX.paMuted||state.modalOpen)return;
+          if(recorded)StationVoice.play(line,{speaker,tts:localTTS});
+          else localTTS(line);
         },1100);
       }
       if(window.speechSynthesis)speechSynthesis.getVoices();

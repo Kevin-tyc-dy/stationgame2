@@ -59,7 +59,15 @@ def load_static_files():
         "/teacher-share.js": ("teacher-share.js", "application/javascript; charset=utf-8"),
         "/teacher.js": ("teacher.js", "application/javascript; charset=utf-8"),
         "/teacher.css": ("teacher.css", "text/css; charset=utf-8"),
+        "/voice.js": ("voice.js", "application/javascript; charset=utf-8"),
+        "/voice-lines.js": ("voice-lines.js", "application/javascript; charset=utf-8"),
     }
+    # 角色語音音檔（voice 資料夾，可有可無）：只收「數字、英文小寫、減號」組成的 .mp3 檔名。
+    voice_dir = os.path.join(BASE_DIR, "voice")
+    if os.path.isdir(voice_dir):
+        for name in sorted(os.listdir(voice_dir)):
+            if re.fullmatch(r"[0-9a-z-]{1,40}\.mp3", name):
+                files["/voice/" + name] = (os.path.join("voice", name), "audio/mpeg")
     if SHARE:
         files.pop("/station-cover.png")
     for route, (filename, content_type) in files.items():

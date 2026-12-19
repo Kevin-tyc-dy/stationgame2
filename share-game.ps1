@@ -47,7 +47,7 @@ $assets = @{
     'application/javascript; charset=utf-8' = @(
         'classroom.js','school.js','practice.js','journal.js','lost.js','patrol.js',
         'patrol-bank.js','wings.js','three.min.js','qrcode.js','join-game.js',
-        'station-data.js','teacher-share.js','teacher.js'
+        'station-data.js','teacher-share.js','teacher.js','voice.js','voice-lines.js'
     )
     'image/jpeg' = @('station-welcome.jpg')
 }
@@ -57,6 +57,15 @@ foreach ($type in $assets.Keys) {
         $path = Join-Path $PSScriptRoot $name
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "請完整解壓縮遊戲資料夾，缺少 $name" }
         $files["/$name"] = New-StationResponse $type ([IO.File]::ReadAllBytes($path))
+    }
+}
+# 角色語音音檔（voice 資料夾，可有可無）：只收「數字、英文小寫、減號」組成的 .mp3 檔名。
+$voiceDir = Join-Path $PSScriptRoot 'voice'
+if (Test-Path -LiteralPath $voiceDir -PathType Container) {
+    foreach ($item in Get-ChildItem -LiteralPath $voiceDir -File) {
+        if ($item.Name -cmatch '^[0-9a-z-]{1,40}\.mp3$') {
+            $files["/voice/$($item.Name)"] = New-StationResponse 'audio/mpeg' ([IO.File]::ReadAllBytes($item.FullName))
+        }
     }
 }
 $files["/"] = $files["/index.html"]

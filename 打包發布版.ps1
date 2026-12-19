@@ -12,7 +12,7 @@ $required = @(
     'index.html', 'teacher.html',
     'three.min.js', 'school.js', 'classroom.js', 'practice.js', 'journal.js', 'lost.js',
     'patrol.js', 'patrol-bank.js', 'wings.js', 'join-game.js', 'qrcode.js',
-    'station-data.js', 'teacher-share.js', 'teacher.js',
+    'station-data.js', 'teacher-share.js', 'teacher.js', 'voice.js', 'voice-lines.js',
     'school.css', 'classroom.css', 'patrol.css', 'wings.css', 'join-game.css', 'teacher.css',
     'lan_server.py', 'share-game.ps1', '啟動單機版.bat', '啟動教室分享.bat',
     '單機版說明.txt', 'qrcode.LICENSE.txt'
@@ -32,6 +32,12 @@ if ($missing.Count -gt 0) {
 $found = @($optional | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
 $skipped = @($optional | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
 $files = @($required) + $welcome + $found
+# 角色語音音檔：voice 資料夾裡的 .mp3 一起打包（沒有音檔時遊戲會用內建語音）。
+$voice = @()
+if (Test-Path -LiteralPath 'voice' -PathType Container) {
+    $voice = @(Get-ChildItem -LiteralPath 'voice' -File -Filter '*.mp3' | ForEach-Object { 'voice\' + $_.Name })
+}
+$files += $voice
 
 $zipName = '小小站務員-發布版.zip'
 $zipPath = Join-Path $PSScriptRoot $zipName
@@ -47,6 +53,7 @@ if (Test-Path -LiteralPath $zipPath) {
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('station-release-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 try {
+    if ($voice.Count -gt 0) { New-Item -ItemType Directory -Path (Join-Path $stage 'voice') | Out-Null }
     foreach ($f in $files) { Copy-Item -LiteralPath $f -Destination (Join-Path $stage $f) }
     [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zipPath, [IO.Compression.CompressionLevel]::Optimal, $false)
 } finally {
@@ -61,4 +68,5 @@ if ($count -ne $files.Count) {
     exit 1
 }
 Write-Host "已建立 $zipName，共 $count 個檔案。" -ForegroundColor Green
+if ($voice.Count -gt 0) { Write-Host "其中角色語音音檔 $($voice.Count) 個。" } else { Write-Host '沒有 voice 資料夾的音檔，遊戲會用內建語音。' -ForegroundColor Yellow }
 if ($skipped.Count -gt 0) { Write-Host ('沒有找到，未打包：' + ($skipped -join '、')) -ForegroundColor Yellow }

@@ -1,6 +1,8 @@
-// 用 Node 執行：node 開發資料/教師碼雜湊測試.js classroom.js
+// 用 Node 執行：node 開發資料/教師碼雜湊測試.js（也可以在後面指定 classroom.js 的位置）
 // 比較 classroom.js 的純 JavaScript PBKDF2 和 Node 內建 WebCrypto 的輸出是否完全相同。
-const vm=require("vm"),fs=require("fs"),{webcrypto}=require("crypto");
+const vm=require("vm"),fs=require("fs"),path=require("path"),{webcrypto}=require("crypto");
+// 沒有給參數時，預設讀取遊戲資料夾裡的 classroom.js（這個檔案的上一層）。
+if(!process.argv[2])process.argv[2]=path.join(__dirname,"..","classroom.js");
 const ctx={window:{},TextEncoder,setTimeout,DataView,Uint8Array,Int32Array,Math,Promise,globalThis:{}};
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(process.argv[2],"utf8"),ctx);

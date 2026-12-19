@@ -2,3 +2,5 @@
 records/
 # Python 執行時自動產生的暫存檔。
 __pycache__/
+# Python 編譯後的檔案，不論放在哪個資料夾都不上傳。
+*.pyc

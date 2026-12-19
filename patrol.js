@@ -154,7 +154,8 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
    }
    if(!game.nearPatrol(index))return;
    game.pause();
-   if(!photos[index])photos[index]=game.patrolPhoto();
+   // 照片在背景轉檔，先記成 true 避免重拍，轉好後換成照片網址。
+   if(!photos[index]){const i=index,list=photos;list[i]=true;Promise.resolve(game.patrolPhoto()).then(url=>{if(list[i]===true)list[i]=url})}
    stage="task";expanded=false;
    // 點 3D 看板可直接選字，按鍵和互動鈕則打開可放大的整句。
    if(tile?.missionIndex===index&&!tile.isPunct&&question().kind==="find"&&!question().completed&&
@@ -270,7 +271,7 @@ window.createPatrol=function({dialog,bar,game,room,levels,btn,paint,zh,speak,set
      const readings=t.questions.filter(q=>q.kind==="apply");
      const review=readings.length<2?"":'<details class="patrol-review"><summary>旅客問答　首次答對 '+readings.filter(q=>q.firstTry).length+' / '+readings.length+' 題</summary>'+
        readings.map((q,j)=>'<div><b>'+(j+1)+'　'+book.escape(q.skill)+(q.firstTry?"":"　·　再練習")+'</b><p>'+zh(book.escape(q.prompt))+'</p><p>正解　'+zh(book.escape(q.solution))+'</p><p>'+zh(book.escape(q.explain))+'</p></div>').join("")+'</details>';
-     return '<article class="signed">'+(showPhotos&&photos[i]?'<img alt="巡檢前的告示" src="'+photos[i]+'">':"")+
+     return '<article class="signed">'+(showPhotos&&typeof photos[i]==="string"?'<img alt="巡檢前的告示" src="'+photos[i]+'">':"")+
       '<div><b>✓ '+(i+1)+"　"+book.escape(t.title)+'</b><div>'+zh(book.escape(t.sentence))+'</div><p>'+
       (changes?"修正用字　"+book.escape(changes):"檢查無誤")+(review?"":'　·　'+book.escape(t.questions.at(-1).explain))+'</p>'+review+'</div></article>';
    }).join("");

@@ -3829,6 +3829,15 @@
           }
         }
       });
+      // 畫質較低時減少大廳走動旅客：標準約 70%，省電約 50%。被減掉的旅客隱藏並停止更新（不移除），結伴的朋友一起處理。
+      // 黃衣旅客、失主等任務角色不在 walkingNPCs 裡；求助事件只從看得到的旅客中挑選。
+      const crowdShare={high:1,standard:.7,saver:.5}[PERF.tier]??1;
+      if(crowdShare<1){
+        walkingNPCs.filter(a=>!a.leader).forEach((a,i)=>{
+          if(Math.floor((i+1)*crowdShare)>Math.floor(i*crowdShare))return;
+          for(const b of [a,a.friend])if(b){b.culled=true;b.active=false;b.mesh.visible=false;}
+        });
+      }
       const seats=BENCH_SPOTS.map((b,i)=>{
         const m=createTravelerMesh({seated:true,phone:i%2===0});
         m.position.set(b.x+(i%2===0?-.7:.7),0,b.z);
@@ -3839,6 +3848,7 @@
       function updateHallPeople(dt,time){
         const mult=limit(TOD_PRESETS[state.timeOfDay].npcMult,.9,1.17);
         for(const a of walkingNPCs){
+          if(a.culled)continue;
           const {p,mesh,leader,friend}=a;
           const walls=p.y>0?hallEdges:stationWalls(p.y);
           let speed=a.pace*mult,look=null,yaw,x,z;
@@ -4439,7 +4449,7 @@
           m.certified = true;
           state.completedTargets++;
           state.firstTryCount++;
-          const photoUrl = captureSnapshot();
+          const photoReady = captureSnapshot();
           const { gained, isUrgent } = addScore(150, true, idx);
           if (state.selectedPlan.type === "endless") {
             addTimeBonus(isUrgent ? 18 : 10);
@@ -4458,11 +4468,13 @@
           signObj.group.getWorldPosition(wp);
           spawnSparkles(wp);
 
-          state.albumHistory.push({
+          const albumEntry = {
             zone: m.spot.zone, title: m.question.signTitle, sizeTier: m.spot.sizeTier,
-            isClean: true, photoDataUrl: photoUrl,
+            isClean: true, photoDataUrl: "",
             explanation: `經仔細檢查確認無錯字，成功蓋上合格章！（+${gained} 分）`
-          });
+          };
+          state.albumHistory.push(albumEntry);
+          photoReady.then((url) => { albumEntry.photoDataUrl = url; });
 
           updateProgressHUD();
           if (state.mode === "easy") HUD.easySpotLabel.textContent = formatEasySpotLabel(m);
@@ -6072,17 +6084,32 @@
         requestAnimationFrame(() => requestAnimationFrame(() => HUD.flash.classList.remove("flash")));
       }
 
+      // 拍照：畫完這一格後立刻縮到寬 640 的小畫布（沒有 preserveDrawingBuffer，必須在同一段程式裡擷取），
+      // 再把轉成 JPEG 的工作排到瀏覽器空檔，按快門時畫面不會卡住。回傳一個會得到照片網址的 Promise。
+      const PHOTO_WIDTH = 640;
+      const whenIdle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 0));
       function captureSnapshot() {
         const prevVis = focusFrameGroup.visible;
         focusFrameGroup.visible = false;
         renderer.render(scene, camera);
-        const url = renderer.domElement.toDataURL("image/jpeg", 0.72);
+        const source = renderer.domElement;
+        const shot = document.createElement("canvas");
+        shot.width = Math.min(PHOTO_WIDTH, source.width);
+        shot.height = Math.max(1, Math.round(source.height * shot.width / source.width));
+        shot.getContext("2d").drawImage(source, 0, 0, shot.width, shot.height);
         focusFrameGroup.visible = prevVis;
-        return url;
+        return new Promise((resolve) => whenIdle(() => resolve(shot.toDataURL("image/jpeg", 0.72))));
       }
 
+      // 照片可能還在背景轉檔：先清掉舊照片，轉好再放上去（只放最新一次的照片）。
+      function showPhoto(img, photo) {
+        const token = String(Math.random());
+        img.dataset.shot = token;
+        img.removeAttribute("src");
+        Promise.resolve(photo).then((url) => { if (img.dataset.shot === token) img.src = url; });
+      }
       function showPolaroidPopup(imgUrl, caption) {
-        HUD.polImg.src = imgUrl; HUD.polCaption.textContent = caption;
+        showPhoto(HUD.polImg, imgUrl); HUD.polCaption.textContent = caption;
         HUD.polPop.classList.add("show");
         setTimeout(() => HUD.polPop.classList.remove("show"), 2600);
       }
@@ -6131,11 +6158,11 @@
         }
 
         state.consecutiveMisses = 0;
-        const photoUrl = captureSnapshot();
-        typoObj.photoDataUrl = photoUrl;
-        showPolaroidPopup(photoUrl, `拍到錯字「${char}」！`);
+        const photoReady = captureSnapshot();
+        showPolaroidPopup(photoReady, `拍到錯字「${char}」！`);
         SoundFX.playSuccess(state.combo);
-        openRepairModal(missionIndex, typoId, photoUrl);
+        openRepairModal(missionIndex, typoId, photoReady);
+        photoReady.then((url) => { typoObj.photoDataUrl = url; });
       }
 
       const repairModal = document.getElementById("repair-modal");
@@ -6177,7 +6204,7 @@
         const t = m.typos[typoId];
         const tierLabel = SIZE_TIERS[m.spot.sizeTier].label;
         repairBadge.textContent = `🚉 ${m.spot.zone}｜${m.question.signTitle}（${tierLabel}）`;
-        repairPhoto.src = photoUrl;
+        showPhoto(repairPhoto, photoUrl);
         repairSentence.innerHTML = renderMultiSentenceHTML(m, typoId, false);
         repairHint.textContent = t.hint;
         repairHint.classList.remove("show");
@@ -7540,6 +7567,71 @@
       let lastWallNow = performance.now();
       let lastMinimapMs = 0, lastShadowMs = 0, lastShadowKey = "";
 
+      // ===== 依樓層隱藏場景 =====
+      // 場景建好後，依每個物件的世界座標範圍分組：完全落在 B1、1F、2F 高度範圍內的放進 floorB1、floor1、floor2。
+      // 跨樓層的物件（柱子、手扶梯、樓板）、燈光、會移動的旅客和告示都不分組，維持原樣。月臺值勤的 platform.world 不受影響。
+      const floorGroups = { 1: new THREE.Group(), 2: new THREE.Group(), [-1]: new THREE.Group() };
+      floorGroups[1].name = "floor1"; floorGroups[2].name = "floor2"; floorGroups[-1].name = "floorB1";
+      const FLOOR_BANDS = [[-1, -Infinity, -0.15], [1, -0.1, FLOOR_2_Y - 0.4], [2, FLOOR_2_Y - 0.05, 14.5]];
+      function objectBounds(obj) {
+        const box = new THREE.Box3(), part = new THREE.Box3(), m = new THREE.Matrix4();
+        obj.updateMatrixWorld(true);
+        obj.traverse((o) => {
+          if (!o.geometry) return;
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          if (o.isInstancedMesh) {
+            for (let i = 0; i < o.count; i++) {
+              o.getMatrixAt(i, m); m.premultiply(o.matrixWorld);
+              box.union(part.copy(o.geometry.boundingBox).applyMatrix4(m));
+            }
+          } else box.union(part.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld));
+        });
+        return box;
+      }
+      function groupFloors() {
+        const skip = new Set([camera, dynamicSignsRoot, focusFrameGroup, rivalAvatar]);
+        for (const obj of [...scene.children]) {
+          if (skip.has(obj)) continue;
+          let moving = false;
+          obj.traverse((o) => {
+            if (o.isLight || o.isCamera || o.isSprite || (o.isInstancedMesh && o.instanceMatrix.usage === THREE.DynamicDrawUsage)) moving = true;
+          });
+          if (moving) continue;
+          const box = objectBounds(obj);
+          if (box.isEmpty()) continue;
+          const band = FLOOR_BANDS.find(([, lo, hi]) => box.min.y >= lo && box.max.y <= hi);
+          if (band) floorGroups[band[0]].add(obj);
+        }
+        scene.add(floorGroups[1], floorGroups[2], floorGroups[-1]);
+      }
+      // 1F 和 2F 之間是挑空中庭，兩層互相看得到，所以只要不在 B1，兩層都顯示。
+      // B1 只在人在 B1、或靠近通往 B1 的手扶梯口時顯示；人在 B1 時，1F 也只在靠近手扶梯口時顯示。
+      const WELL_VIEW = 24;
+      let floorView = "";
+      function nearB1Well() {
+        const { x, z } = player.pos;
+        return ESCALATORS.some((e) => {
+          if (e.toFloor !== -1) return false;
+          const dx = Math.max(e.minX - x, 0, x - e.maxX);
+          const dz = Math.max(Math.min(e.zStart, e.zEnd) - z, 0, z - Math.max(e.zStart, e.zEnd));
+          return Math.hypot(dx, dz) < WELL_VIEW;
+        });
+      }
+      function updateFloorVisibility() {
+        let show1 = true, show2 = true, showB1 = true;
+        if (state.started) {
+          const f = state.currentFloor, well = nearB1Well();
+          show2 = f !== -1;
+          show1 = f !== -1 || well;
+          showB1 = f === -1 || (f === 1 && well);
+        }
+        const key = "" + +show1 + +show2 + +showB1;
+        if (key === floorView) return;
+        floorView = key;
+        floorGroups[1].visible = show1; floorGroups[2].visible = show2; floorGroups[-1].visible = showB1;
+        refreshShadows();
+      }
+
       function animate() {
         requestAnimationFrame(animate);
         const nowMs = performance.now();
@@ -7753,6 +7845,7 @@
         updateCompass();
         if (nowMs - lastMinimapMs >= PERF.minimapMs) { lastMinimapMs = nowMs; drawMinimap(elapsed); }
         npcChat.frame(nowMs);
+        updateFloorVisibility();
         // 樓層或模式改變時，以及每隔幾秒，補算一次固定物件的陰影。
         const shadowKey = state.currentFloor + "|" + inHall() + "|" + state.levelEnded;
         if (shadowKey !== lastShadowKey || nowMs - lastShadowMs > 3000) { lastShadowKey = shadowKey; lastShadowMs = nowMs; refreshShadows(); }
@@ -8254,6 +8347,7 @@
         patrolPhoto(){
           inspectionHall.frame();
           handheldCamera.visible=false;
+          updateFloorVisibility();
           return captureSnapshot();
         },
         patrolGuest(target,done){
@@ -8328,6 +8422,7 @@
         }
       });
       enhanceHall();
+      groupFloors();
       animate();
     })();
   </script>

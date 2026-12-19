@@ -407,6 +407,10 @@ window.createStationWings=function({scene,outerWallMat,stationCanvas,stationDeta
       people.push({r,person,i});
     }
   }
+  // 畫質較低時每區少放幾位旅客：高 6 位、標準 4 位、省電 3 位。第 1 位黃衣旅客是任務角色，一律保留。
+  // 被減掉的旅客隱藏並停止更新，不移除。
+  const crowd={high:6,standard:4,saver:3}[window.STATION_PERF?.tier]||6;
+  people.forEach(a=>{a.culled=a.i>=crowd;if(a.culled)a.person.visible=false});
   const refresh=batchPeople(root,people.map(a=>a.person));
   const stamps=new Set();
   let active=false,target=null,auto=false,area=null,entered=false;
@@ -428,14 +432,18 @@ window.createStationWings=function({scene,outerWallMat,stationCanvas,stationDeta
     area=state.currentFloor===1?region(x,z):null;
     entered=!!inside(area,x,z);
     // Only draw detailed rooms within sight of their entrance.
+    const roomShown=new Set();
     for(const {r,room,pass} of areas){
       const d=r.depth(x,z),side=Math.abs(r.across(x,z));
       room.visible=d>0||side<5+Math.abs(d)*.49;
+      if(room.visible)roomShown.add(r);
       pass.visible=room.visible||d>-38;
       const m=markers[r.id];m.visible=!stamps.has(r.id);
       m.position.y=4.79+Math.sin(t*2)*.09;m.rotation.y=t;
     }
-    for(const {r,person,i} of people){
+    for(const {r,person,i,culled} of people){
+      // 學生在某一區裡時，只更新這一區的旅客；在中央大廳時，只更新看得到的區域。其他區的旅客隱藏並停止更新。
+      if(culled||(area?area!==r:!roomShown.has(r))||state.currentFloor!==1){person.visible=false;continue}
       const a=t*.19+i*2.7+r.id,walking=i!==0;
       const u=i===0?3.48:i<3?(i===1?-2.66:2.66):(i===3?-3.94:i===4?4.32:-6.35);
       const d=i===0?30.6:i<3?10+Math.sin(a)*10:i===5?19.7+Math.sin(a)*1.6:27+Math.sin(a)*6.4;

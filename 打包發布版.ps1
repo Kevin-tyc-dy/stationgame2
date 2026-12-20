@@ -32,10 +32,10 @@ if ($missing.Count -gt 0) {
 $found = @($optional | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
 $skipped = @($optional | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
 $files = @($required) + $welcome + $found
-# 角色語音音檔：voice 資料夾裡的 .mp3 一起打包（沒有音檔時遊戲會用內建語音）。
+# 角色語音音檔：voice 資料夾裡的 .mp3 / .m4a 一起打包（沒有音檔時遊戲會用內建語音）。
 $voice = @()
 if (Test-Path -LiteralPath 'voice' -PathType Container) {
-    $voice = @(Get-ChildItem -LiteralPath 'voice' -File -Filter '*.mp3' | ForEach-Object { 'voice\' + $_.Name })
+    $voice = @(Get-ChildItem -LiteralPath 'voice' -File | Where-Object { $_.Extension -in '.mp3', '.m4a' } | ForEach-Object { 'voice\' + $_.Name })
 }
 $files += $voice
 

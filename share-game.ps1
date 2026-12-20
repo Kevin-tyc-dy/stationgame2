@@ -59,12 +59,13 @@ foreach ($type in $assets.Keys) {
         $files["/$name"] = New-StationResponse $type ([IO.File]::ReadAllBytes($path))
     }
 }
-# 角色語音音檔（voice 資料夾，可有可無）：只收「數字、英文小寫、減號」組成的 .mp3 檔名。
+# 角色語音音檔（voice 資料夾，可有可無）：只收「數字、英文小寫、減號」組成的 .mp3 / .m4a 檔名。
 $voiceDir = Join-Path $PSScriptRoot 'voice'
 if (Test-Path -LiteralPath $voiceDir -PathType Container) {
     foreach ($item in Get-ChildItem -LiteralPath $voiceDir -File) {
-        if ($item.Name -cmatch '^[0-9a-z-]{1,40}\.mp3$') {
-            $files["/voice/$($item.Name)"] = New-StationResponse 'audio/mpeg' ([IO.File]::ReadAllBytes($item.FullName))
+        if ($item.Name -cmatch '^[0-9a-z-]{1,40}\.(mp3|m4a)$') {
+            $type = if ($item.Extension -eq '.m4a') { 'audio/mp4' } else { 'audio/mpeg' }
+            $files["/voice/$($item.Name)"] = New-StationResponse $type ([IO.File]::ReadAllBytes($item.FullName))
         }
     }
 }

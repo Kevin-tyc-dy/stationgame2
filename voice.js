@@ -15,17 +15,24 @@ window.StationVoice=(function(){
   let token=0,objectUrl="",settle=null;
   const online=location.protocol==="http:"||location.protocol==="https:";
 
+  // 句子邊界：只在開頭或標點後開始比對，結尾也要落在標點上（或音檔本身以標點收尾），
+  // 這樣學生自己寫的句子不會被拆成一小段音檔、一小段內建語音。
+  const PUNCT=/[\s，。！？、：；「」『』（）,.!?:;()…—]/;
+  const edge=(text,i)=>i<=0||i>=text.length||PUNCT.test(text[i-1]);
   function segments(text,speaker){
     const list=bySpeaker.get(speaker)||[],out=[];
     let i=0,rest="";
+    const flush=()=>{if(rest.replace(new RegExp(PUNCT.source,"g"),""))out.push({text:rest});rest=""};
     while(i<text.length){
-      const hit=list.find(([t,file])=>!missing.has(file)&&text.startsWith(t,i));
-      if(hit){
-        if(rest.trim())out.push({text:rest});
-        rest="";out.push({text:hit[0],file:hit[1]});i+=hit[0].length;
-      }else rest+=text[i++];
+      const hit=edge(text,i)&&list.find(([t,file])=>{
+        if(missing.has(file)||!text.startsWith(t,i))return false;
+        const end=i+t.length;
+        return end>=text.length||PUNCT.test(text[end])||PUNCT.test(t[t.length-1]);
+      });
+      if(hit){flush();out.push({text:hit[0],file:hit[1]});i+=hit[0].length}
+      else rest+=text[i++];
     }
-    if(rest.trim())out.push({text:rest});
+    flush();
     return out;
   }
   function has(text,speaker){return segments(String(text||""),speaker).some(s=>s.file)}
